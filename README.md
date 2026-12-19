@@ -107,8 +107,8 @@ test/
 
 ### Prerequisites
 
-- Node.js 18+
-- pnpm 8+
+- Node.js 26 (the line in `.nvmrc`; `engines.node` accepts 22.22.3+, 24.15.0+ and 26+)
+- pnpm 10+ (`packageManager` pins 10.14.0)
 - An EVM wallet (MetaMask, Rabby, …) — only needed if you want to test real wallet auth; the demo mode works without one.
 
 ### Setup
