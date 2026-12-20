@@ -47,7 +47,7 @@ path: full
 - @coderabbitai `server/providers/alchemy/transferSource.ts:148` `runLimited` kept starting transfer lists after one had failed → `work-after-failure`
 - @coderabbitai `server/providers/transferSource.inmemory.ts:19` the in-memory transfer source returned truncated Networks' transfers that the port promises to leave out → `stand-in-drifts-from-port`
 - @coderabbitai `server/utils/fifo.ts:131` carried Lots were rescaled one by one, so fractions lost across decimals became a transfer-dated remainder → `per-item-rounding`
-- @coderabbitai `server/utils/fifo.ts:154` a send in the same block as a carried arrival ran before the carry and spent the newer Lot → `tie-order-ignores-dependencies`
+- @coderabbitai `server/utils/fifo.ts:154` a send in the same block as a carried arrival ran before the carry and spent the newer Lot → `unchecked-tie-order`
 - @coderabbitai `test/nuxt/components/holdingPeriod/HoldingPeriodCard.test.ts:116` the card tests built UTC instants and failed in time zones of UTC+12 and beyond → `time-zone-dependent-test`
 
 ## Self-caught
@@ -70,6 +70,7 @@ path: full
 - a comment said two calls in flight stay under the plan's rate limit → `inaccurate-comment`
 - no run showed the new tests failing against broken code → `missing-red-evidence`
 - a bridge of a Token's whole balance restarted its dates, since the Network it left was never read → `query-scope-misses-history`
+- a bridge's send ran before another send in its block and carried the oldest Lot's date → `unchecked-tie-order`
 
 ## Friction
 
