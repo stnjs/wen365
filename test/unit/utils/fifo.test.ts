@@ -193,6 +193,24 @@ describe("replayLots across Networks", () => {
     expect(summary(lots.get(BASE_POOL))).toEqual([["2024-06-01T00:00:00Z", ETH, "bridge"]]);
   });
 
+  // Bug: where a carried arrival landed, the sends in its block ran by id, so
+  // the onward bridge took the oldest Lot (ADR-0007: dates err late).
+  it("carries the newer Lot onward when a two-hop bridge shares a block with another send", () => {
+    const lots = replayLots([
+      arrive(ETH, "2024-01-01T00:00:00Z", { network: "base-mainnet" }),
+      arrive(ETH, "2024-03-01T00:00:00Z"),
+      send(ETH, "2024-09-01T11:59:00Z"),
+      bridged(ETH, "2024-09-01T12:00:00Z"),
+      send(ETH, "2024-09-01T12:00:00Z", { network: "base-mainnet" }),
+      send(ETH, "2024-09-01T12:00:00Z", { network: "base-mainnet" }),
+      arrive(ETH, "2024-09-01T12:05:00Z", { network: "opt-mainnet" }),
+    ]);
+
+    expect(summary(lots.get(poolKey("opt-mainnet", null)))).toEqual([
+      ["2024-03-01T00:00:00Z", ETH, "bridge"],
+    ]);
+  });
+
   // Bug: each sent Lot was rescaled on its own, so the fractions of a unit
   // they left behind became a new Lot dated on arrival.
   it("carries every unit when the arrival has fewer decimals than the send", () => {

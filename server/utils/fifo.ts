@@ -128,8 +128,8 @@ function insertByDate(pool: Lot[], lot: Lot): void {
 
 /**
  * The arrival's share of a send's Lots: the newest of them, so a shortfall
- * (bridge fee) comes off the oldest and no carried date is earlier than the
- * true one. Units the send's known Lots cannot cover are dated on arrival.
+ * (bridge fee) comes off the oldest and never makes a carried date early.
+ * Units the send's known Lots cannot cover are dated on arrival.
  *
  * When the arrival has fewer decimals, the running total is rescaled rather
  * than each Lot, so fractions of a unit left by several Lots still add up; a
@@ -170,12 +170,13 @@ export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
   // At one instant the data gives no order, so the order is chosen so that
   // dates err late (ADR-0007): plain arrivals first, then other sends, which
   // take the oldest units, then carried sends, which so carry newer ones, then
-  // carried arrivals. A send from a pool that a carried arrival reaches at that
-  // instant runs last, so it spends the carried, older Lot.
+  // carried arrivals. Sends from a pool that a carried arrival reaches at that
+  // instant run after it, so they spend the carried, older Lot, and among them
+  // too the other sends go before a carried one.
   const sameInstantOrder = (t: TimedTransfer) => {
     if (t.direction === "in") return carries.has(t.id) ? 3 : 0;
-    if (carriedInto.has(instantPool(t))) return 4;
-    return carriedSends.has(t.id) ? 2 : 1;
+    const sendRank = carriedSends.has(t.id) ? 2 : 1;
+    return carriedInto.has(instantPool(t)) ? sendRank + 3 : sendRank;
   };
   const ordered = timed.sort(
     (a, b) => a.at - b.at || sameInstantOrder(a) - sameInstantOrder(b) || a.id.localeCompare(b.id),
