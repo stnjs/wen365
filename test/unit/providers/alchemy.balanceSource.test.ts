@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createAlchemyBalanceSource } from "@server/providers/alchemy";
+import { SUPPORTED_NETWORKS } from "@server/config/networks";
+import { NETWORK_BY_ID } from "#shared/config/networks";
 import { DomainError } from "@server/errors";
 import { RECORDED_ADDRESS, RECORDED_PAGES } from "../../factories/alchemyPages";
 import { makeAlchemyToken } from "../../factories/alchemy";
@@ -41,20 +43,16 @@ describe("alchemy balance source", () => {
     ]);
   });
 
-  it("queries every registry Network when none are given", async () => {
+  it("queries the configured Networks when none are given", async () => {
     mockFetch.mockResolvedValueOnce(page([]));
     await settle(createAlchemyBalanceSource("key").listTokens(RECORDED_ADDRESS));
     const [, options] = mockFetch.mock.calls[0] as [
       string,
       { body: { addresses: { networks: string[] }[] } },
     ];
-    expect(options.body.addresses[0]?.networks).toEqual([
-      "eth-mainnet",
-      "base-mainnet",
-      "arb-mainnet",
-      "opt-mainnet",
-      "matic-mainnet",
-    ]);
+    expect(options.body.addresses[0]?.networks).toEqual(
+      SUPPORTED_NETWORKS.map(id => NETWORK_BY_ID[id].providerSlugs.alchemy),
+    );
   });
 
   it("follows pageKey and returns the Tokens of every page", async () => {
