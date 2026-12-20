@@ -88,8 +88,6 @@ export const NETWORK_BY_ID: Record<NetworkId, Network> = Object.fromEntries(
   NETWORKS.map(n => [n.alchemySlug, n]),
 ) as Record<NetworkId, Network>;
 
-export type DataProviderId = keyof Network["providerSlugs"];
-
 export const NETWORK_BY_CHAIN_ID: Record<number, Network> = Object.fromEntries(
   NETWORKS.map(n => [n.chainId, n]),
 );

@@ -44,6 +44,24 @@ const EXPECTED_TOKENS: TokenDto[] = [
   },
 ];
 
+const EXPECTED_SNAPSHOT_TOKENS = [
+  { symbol: "ETH", address: null, network: "eth-mainnet", balance: 2, value: 6000 },
+  {
+    symbol: "OP",
+    address: "0x4200000000000000000000000000000000000042",
+    network: "opt-mainnet",
+    balance: 100,
+    value: 250,
+  },
+  {
+    symbol: "USDC",
+    address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    network: "base-mainnet",
+    balance: 50,
+    value: 50,
+  },
+];
+
 const EXPECTED_PORTFOLIO = {
   totalValue: 6300,
   totalValueChange24h: null,
@@ -61,7 +79,7 @@ describe("portfolio from recorded Alchemy pages", () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
   });
 
-  it("drops dust and blocklisted Tokens, keeps the higher duplicate and fills native metadata", async () => {
+  it("builds the expected Portfolio from the recorded pages", async () => {
     expect(await getPortfolio(RECORDED_ADDRESS, createAlchemyBalanceSource("test-key"))).toEqual(
       EXPECTED_PORTFOLIO,
     );
@@ -75,23 +93,7 @@ describe("portfolio from recorded Alchemy pages", () => {
       createInMemorySnapshotRepo(),
     );
     expect(snapshot.total_value).toBe(6300);
-    expect(snapshot.tokens).toEqual([
-      { symbol: "ETH", address: null, network: "eth-mainnet", balance: 2, value: 6000 },
-      {
-        symbol: "OP",
-        address: "0x4200000000000000000000000000000000000042",
-        network: "opt-mainnet",
-        balance: 100,
-        value: 250,
-      },
-      {
-        symbol: "USDC",
-        address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-        network: "base-mainnet",
-        balance: 50,
-        value: 50,
-      },
-    ]);
+    expect(snapshot.tokens).toEqual(EXPECTED_SNAPSHOT_TOKENS);
   });
 });
 
@@ -149,23 +151,7 @@ describe("portfolio from the in-memory balance source", () => {
       createInMemorySnapshotRepo(),
     );
     expect(snapshot.total_value).toBe(6300);
-    expect(snapshot.tokens).toEqual([
-      { symbol: "ETH", address: null, network: "eth-mainnet", balance: 2, value: 6000 },
-      {
-        symbol: "OP",
-        address: "0x4200000000000000000000000000000000000042",
-        network: "opt-mainnet",
-        balance: 100,
-        value: 250,
-      },
-      {
-        symbol: "USDC",
-        address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-        network: "base-mainnet",
-        balance: 50,
-        value: 50,
-      },
-    ]);
+    expect(snapshot.tokens).toEqual(EXPECTED_SNAPSHOT_TOKENS);
   });
 
   it("returns an empty Portfolio for an empty source", async () => {

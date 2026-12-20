@@ -12,7 +12,7 @@ import {
 
 const MAX_PAGES = 100;
 
-export async function getAlchemyTokensByAddress(
+async function getAlchemyTokensByAddress(
   walletAddress: string,
   alchemyApiKey: string,
   networks: readonly NetworkId[],

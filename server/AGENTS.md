@@ -106,14 +106,14 @@ logWarn("24h delta unavailable", { walletAddress, kind: err.kind, message: err.m
 ## Data rules
 
 - Keep Alchemy-shaped types and their parsing inside `server/providers/alchemy/`; only that folder and `providersFromEvent` may import it (ESLint enforces this). Adapters return DTOs from `shared/types/` (ADR-0003, ADR-0008).
-- Mappers are pure functions. Network I/O belongs in services and repos (plus the retry, logging, and Supabase-client helpers in `server/utils/`).
+- Mappers are pure functions. Network I/O belongs in provider adapters and repos (plus the retry, logging, and Supabase-client helpers in `server/utils/`).
 - Services are tested with `createInMemoryWalletRepo()` / `createInMemorySnapshotRepo()` — keep them free of `H3Event` so that stays possible.
 
 ## Reference files
 
 - `server/api/portfolio/[walletAddress].get.ts` — handler shape
 - `server/services/snapshot.service.ts` — service taking repo parameters, `compute24hDelta` degradation
-- `server/services/portfolio.service.ts` — upstream wrapping, retry, page cap
+- `server/providers/alchemy/balanceSource.ts` — upstream wrapping, retry, page cap
 - `server/repos/` — repo interfaces with Supabase and in-memory adapters
 - `server/providers/` — `BalanceSource` port, Alchemy adapter, in-memory source
 - `server/mappers/portfolio.mapper.ts` — mapper pattern
