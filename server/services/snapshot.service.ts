@@ -1,5 +1,6 @@
 import { isAddress } from "viem";
 import type { PortfolioSnapshot, SnapshotRepo, SnapshotToken, WalletRepo } from "@server/repos";
+import type { BalanceSource } from "@server/providers";
 import { getPortfolio } from "@server/services/portfolio.service";
 import { logError, logInfo, logWarn } from "@server/utils/logger";
 import { DomainError, validation } from "@server/errors";
@@ -12,7 +13,7 @@ import { DomainError, validation } from "@server/errors";
  */
 export async function createSnapshot(
   walletAddress: string,
-  alchemyApiKey: string,
+  balances: BalanceSource,
   wallets: WalletRepo,
   snapshots: SnapshotRepo,
 ): Promise<PortfolioSnapshot> {
@@ -23,7 +24,7 @@ export async function createSnapshot(
   }
 
   const wallet = await wallets.getOrCreate(walletAddress);
-  const portfolio = await getPortfolio(walletAddress, alchemyApiKey);
+  const portfolio = await getPortfolio(walletAddress, balances);
 
   const tokens: SnapshotToken[] = portfolio.tokens.map((token: TokenDto) => ({
     symbol: token.tokenMetadata.symbol,

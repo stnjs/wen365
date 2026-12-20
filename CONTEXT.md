@@ -17,7 +17,7 @@ An authenticated caller, proven by a SIWE signature and bound to a Wallet Addres
 _Avoid_: user session, login, auth (the last is fine when describing the flow, not the entity).
 
 **Portfolio**:
-The live USD-valued view of a Wallet's tokens returned by the Alchemy pipeline; optionally enriched with Snapshot-derived deltas.
+The live USD-valued view of a Wallet's tokens, read through a Balance source; optionally enriched with Snapshot-derived deltas.
 _Avoid_: holdings, balance, assets.
 
 **Token**:
@@ -29,8 +29,16 @@ A persisted row in `portfolio_snapshots` recording a Wallet's total Portfolio va
 _Avoid_: history entry, record, checkpoint (the table name is the noun).
 
 **Network**:
-A supported EVM chain, identified by an Alchemy network slug (e.g. `eth-mainnet`, `base-mainnet`). The single source of truth is the shared `Network` registry at [`shared/config/networks.ts`](./shared/config/networks.ts) — every other consumer (server `SUPPORTED_NETWORKS`, wagmi `networks`, `NetworkId` type, landing page count) derives from it.
+A supported EVM chain, identified by a registry slug (e.g. `eth-mainnet`, `base-mainnet`) that each Data provider may name differently. The single source of truth is the shared `Network` registry at [`shared/config/networks.ts`](./shared/config/networks.ts) — every other consumer (server `SUPPORTED_NETWORKS`, wagmi `networks`, `NetworkId` type, landing page count) derives from it.
 _Avoid_: chain, blockchain (`chainId` is fine when referring specifically to the EIP-155 integer).
+
+**Data provider**:
+An outside service the server reads on-chain data from (today only Alchemy), chosen by the `dataProvider` runtime setting and reached only through its adapter. See [ADR-0008](./docs/adr/0008-data-provider-ports.md).
+_Avoid_: API, vendor, upstream (fine when describing a failure, not the entity).
+
+**Balance source**:
+The port through which services read a Wallet's live Tokens from the current Data provider; the in-memory adapter replaces it in tests.
+_Avoid_: balance service, fetcher.
 
 ## Relationships
 

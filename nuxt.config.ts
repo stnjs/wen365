@@ -49,6 +49,8 @@ export default defineNuxtConfig({
     // Private keys (only available on server-side)
     reownProjectId: process.env.REOWN_PROJECT_ID,
     alchemyApiKey: process.env.ALCHEMY_API_KEY,
+    // Overridden by NUXT_DATA_PROVIDER. See ADR-0008.
+    dataProvider: "alchemy",
     supportedNetworks: process.env.SUPPORTED_NETWORKS,
     cronSecret: process.env.CRON_SECRET,
 
