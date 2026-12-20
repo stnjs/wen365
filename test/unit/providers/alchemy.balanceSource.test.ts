@@ -41,6 +41,22 @@ describe("alchemy balance source", () => {
     ]);
   });
 
+  it("queries every registry Network when none are given", async () => {
+    mockFetch.mockResolvedValueOnce(page([]));
+    await settle(createAlchemyBalanceSource("key").listTokens(RECORDED_ADDRESS));
+    const [, options] = mockFetch.mock.calls[0] as [
+      string,
+      { body: { addresses: { networks: string[] }[] } },
+    ];
+    expect(options.body.addresses[0]?.networks).toEqual([
+      "eth-mainnet",
+      "base-mainnet",
+      "arb-mainnet",
+      "opt-mainnet",
+      "matic-mainnet",
+    ]);
+  });
+
   it("follows pageKey and returns the Tokens of every page", async () => {
     RECORDED_PAGES.forEach(p => mockFetch.mockResolvedValueOnce(p));
     const tokens = await settle(createAlchemyBalanceSource("key").listTokens(RECORDED_ADDRESS));

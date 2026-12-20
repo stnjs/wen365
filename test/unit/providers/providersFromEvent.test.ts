@@ -15,16 +15,20 @@ afterEach(() => {
 });
 
 describe("providersFromEvent", () => {
-  it("returns a balance source when dataProvider is unset", () => {
-    const providers = providersFromEvent(withConfig({ alchemyApiKey: "key" }));
-    expect(typeof providers.balances.listTokens).toBe("function");
-  });
+  it.each([
+    ["unset", { alchemyApiKey: "secret-key" }],
+    ["alchemy", { dataProvider: "alchemy", alchemyApiKey: "secret-key" }],
+  ])("returns the Alchemy-backed source when dataProvider is %s", async (_label, config) => {
+    const fetchMock = vi.fn().mockResolvedValue({ data: { tokens: [], pageKey: null } });
+    vi.stubGlobal("$fetch", fetchMock);
 
-  it("returns a balance source when dataProvider is alchemy", () => {
-    const providers = providersFromEvent(
-      withConfig({ dataProvider: "alchemy", alchemyApiKey: "key" }),
+    await providersFromEvent(withConfig(config)).balances.listTokens(
+      "0x0000000000000000000000000000000000000001",
     );
-    expect(typeof providers.balances.listTokens).toBe("function");
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "https://api.g.alchemy.com/data/v1/secret-key/assets/tokens/by-address",
+    );
   });
 
   it("throws an internal error for an unknown dataProvider", () => {
