@@ -73,6 +73,7 @@ server/                       Server (Nitro)
 ├── api/cron/                 Daily snapshot job (Vercel Cron)
 ├── api/health.get.ts         Health probe (reads version from package.json)
 ├── repos/                    Repository pattern over Supabase (see ADR-0005)
+├── providers/                Data provider ports and the Alchemy adapter (see ADR-0008)
 ├── services/                 Business logic (portfolio, snapshot)
 ├── mappers/                  Alchemy → DTO translation (see ADR-0003)
 ├── errors/                   Domain error taxonomy + HTTP edge (see ADR-0004)
@@ -131,6 +132,7 @@ Fill in the required environment variables in `.env`:
 | `SUPABASE_SECRET_KEY`   | Supabase service-role key            | Supabase dashboard                         |
 | `NUXT_SESSION_PASSWORD` | Session encryption key (32+ chars)   | `openssl rand -hex 32`                     |
 | `CRON_SECRET`           | CRON endpoint protection (16+ chars) | `openssl rand -hex 32`                     |
+| `NUXT_DATA_PROVIDER`    | Data provider, optional (`alchemy`)  | Defaults to `alchemy`; see ADR-0008        |
 
 ```bash
 pnpm dev

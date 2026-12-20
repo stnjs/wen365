@@ -52,13 +52,13 @@ The test for "is this an exception": _would changing the assertion break a real 
 
 **Concrete pattern per layer:**
 
-| Layer                                             | Mock                                  | Run for real                                                      |
-| ------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| `server/utils`, `server/mappers`, `server/errors` | nothing                               | the function under test                                           |
-| `server/services/`                                | `$fetch` (Alchemy); in-memory repos   | `server/utils`, `server/mappers`, retry logic, the service itself |
-| `server/api/<route>.ts`                           | Alchemy / Supabase                    | the full Nitro request pipeline via `setup()` + `$fetch()`        |
-| `app/composables/queries/*`                       | `$fetch` only                         | TanStack Query, the composable, real `QueryClient`                |
-| `app/components/**/*.vue`                         | stub Nuxt UI primitives (third-party) | component logic, real DOM                                         |
+| Layer                                             | Mock                                              | Run for real                                                      |
+| ------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------- |
+| `server/utils`, `server/mappers`, `server/errors` | nothing                                           | the function under test                                           |
+| `server/services/`                                | in-memory repos and `createInMemoryBalanceSource` | `server/utils`, `server/mappers`, retry logic, the service itself |
+| `server/api/<route>.ts`                           | Alchemy / Supabase                                | the full Nitro request pipeline via `setup()` + `$fetch()`        |
+| `app/composables/queries/*`                       | `$fetch` only                                     | TanStack Query, the composable, real `QueryClient`                |
+| `app/components/**/*.vue`                         | stub Nuxt UI primitives (third-party)             | component logic, real DOM                                         |
 
 **Carve-out — child components in a parent test.** You may stub a child component inside a parent component's test **if and only if** the child has its own dedicated test. This avoids double-testing the child while keeping the parent test focused.
 
@@ -303,7 +303,7 @@ it("filters out tokens with zero value", () => {
 **Tier 1 — always test:**
 
 - `server/utils/`, `server/mappers/`, `server/errors/`, `server/config/` — pure functions, branching logic. Cheap, fast unit tests in node env.
-- `server/services/` — orchestrators with business logic (retry, filtering, sorting, aggregation). Mock at the process boundary (Alchemy, Supabase).
+- `server/services/` — orchestrators with business logic (filtering, sorting, aggregation). Use the in-memory repos and balance source. Alchemy behaviour (retry, 429, paging) is tested at `server/providers/alchemy/` with `$fetch` mocked.
 
 **Tier 2 — test when there's logic worth protecting:**
 
