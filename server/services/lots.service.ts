@@ -1,11 +1,43 @@
 import { parseUnits } from "viem";
-import type { BalanceSource, TransferSource } from "@server/providers";
+import { NETWORKS } from "#shared/config/networks";
+import { KNOWN_TOKENS, type KnownToken } from "@server/constants/knownTokens";
+import type { BalanceSource, TokenRef, TransferSource } from "@server/providers";
 import { getPortfolio } from "@server/services/portfolio.service";
 import { mapToLotDto } from "@server/mappers/lot.mapper";
 import { poolKey, replayLots, squareWithBalance, type Lot } from "@server/utils/fifo";
 
 // Same fallback the Portfolio uses when a Token reports no decimals.
 const DEFAULT_DECIMALS = 18;
+
+const KNOWN_BY_CONTRACT = new Map<string, KnownToken>(
+  KNOWN_TOKENS.flatMap(known =>
+    NETWORKS.flatMap(({ alchemySlug: network }) => {
+      const contract = known.contracts[network];
+      return contract ? [[poolKey(network, contract), known] as const] : [];
+    }),
+  ),
+);
+
+/**
+ * The held Tokens plus, for each one on the known-Token list, its contracts on
+ * the other Networks. A bridge of a Token's whole balance leaves nothing held
+ * where it left, yet its send there carries the Lots' dates (ADR-0007). Only
+ * the listed contract is read, never another Token sharing its symbol.
+ */
+function tokensToRead(held: readonly TokenRef[]): TokenRef[] {
+  const refs = new Map(held.map(ref => [poolKey(ref.network, ref.tokenAddress), ref]));
+  for (const ref of held) {
+    const known = ref.tokenAddress
+      ? KNOWN_BY_CONTRACT.get(poolKey(ref.network, ref.tokenAddress))
+      : undefined;
+    if (!known) continue;
+    for (const { alchemySlug: network } of NETWORKS) {
+      const tokenAddress = known.contracts[network];
+      if (tokenAddress) refs.set(poolKey(network, tokenAddress), { network, tokenAddress });
+    }
+  }
+  return [...refs.values()];
+}
 
 /**
  * The Portfolio balance in raw units. It is a float, so it is only exact to
@@ -53,7 +85,7 @@ export async function getLots(
   const portfolio = await getPortfolio(walletAddress, balances);
   const history = await transfers.listTransfers(
     walletAddress,
-    portfolio.tokens.map(t => ({ network: t.network, tokenAddress: t.tokenAddress })),
+    tokensToRead(portfolio.tokens.map(t => ({ network: t.network, tokenAddress: t.tokenAddress }))),
   );
   const pools = replayLots(history.transfers);
   const truncated = new Set(history.truncatedNetworks);

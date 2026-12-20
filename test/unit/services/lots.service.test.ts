@@ -156,3 +156,75 @@ describe("getLots", () => {
     expect(lots).toEqual({ tokens: [] });
   });
 });
+
+// Intent: the review decision that a bridge moving a Token's whole balance
+// keeps its purchase dates for Tokens on the known-Token list, and that a
+// look-alike copying a listed symbol never reads the listed contracts.
+describe("getLots with the known-Token list", () => {
+  // USDC's contracts on Ethereum and Arbitrum, as the known-Token list holds them.
+  const USDC_ETHEREUM = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+  const USDC_ARBITRUM = "0xaf88d065e77c8cc2239327c5edb3a432268e5831";
+  const LOOKALIKE = "0x00000000000000000000000000000000000000ee";
+  const USDC = 10n ** 6n;
+
+  const usdcOn = (network: NetworkId, tokenAddress: string): TokenDto =>
+    token({
+      network,
+      tokenAddress,
+      tokenBalance: 999.5,
+      tokenMetadata: { symbol: "USDC", decimals: 6, name: "USD Coin", logo: null },
+      tokenPrice: 1,
+      tokenValue: 999.5,
+    });
+
+  // 1,000 USDC bought on Ethereum, then all of it bridged to Arbitrum.
+  const wholeBalanceBridge = (arrivalAddress: string): Transfer[] => [
+    transfer({
+      direction: "in",
+      amount: 1000n * USDC,
+      timestamp: "2025-10-03T09:00:00Z",
+      tokenAddress: USDC_ETHEREUM,
+      symbol: "USDC",
+      decimals: 6,
+    }),
+    transfer({
+      direction: "out",
+      amount: 1000n * USDC,
+      timestamp: "2026-12-01T10:00:00Z",
+      tokenAddress: USDC_ETHEREUM,
+      symbol: "USDC",
+      decimals: 6,
+    }),
+    transfer({
+      direction: "in",
+      amount: (9995n * USDC) / 10n,
+      timestamp: "2026-12-01T10:05:00Z",
+      network: "arb-mainnet",
+      tokenAddress: arrivalAddress,
+      symbol: "USDC",
+      decimals: 6,
+    }),
+  ];
+
+  it("keeps the purchase date of a listed Token bridged whole off a Network", async () => {
+    const balances = createInMemoryBalanceSource([usdcOn("arb-mainnet", USDC_ARBITRUM)]);
+    const transfers = createInMemoryTransferSource(wholeBalanceBridge(USDC_ARBITRUM));
+
+    const lots = await getLots(WALLET, balances, transfers);
+
+    expect(lots.tokens[0]?.lots).toEqual([
+      { acquiredAt: "2025-10-03T09:00:00Z", amount: 999.5, value: 999.5, origin: "bridge" },
+    ]);
+  });
+
+  it("dates a look-alike of a listed symbol on arrival", async () => {
+    const balances = createInMemoryBalanceSource([usdcOn("arb-mainnet", LOOKALIKE)]);
+    const transfers = createInMemoryTransferSource(wholeBalanceBridge(LOOKALIKE));
+
+    const lots = await getLots(WALLET, balances, transfers);
+
+    expect(lots.tokens[0]?.lots).toEqual([
+      { acquiredAt: "2026-12-01T10:05:00Z", amount: 999.5, value: 999.5, origin: "transfer" },
+    ]);
+  });
+});

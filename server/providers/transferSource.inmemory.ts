@@ -1,17 +1,23 @@
-import type { Transfer, TransferSource } from "./transferSource";
+import type { TokenRef, Transfer, TransferSource } from "./transferSource";
+
+const refKey = (t: TokenRef) => `${t.network}:${t.tokenAddress?.toLowerCase() ?? "native"}`;
 
 /**
- * Test adapter: serves the transfers it was seeded with for any Address, with
- * no network call and no API key.
+ * Test adapter: serves the seeded native-Token transfers and those of the
+ * Tokens asked for, as the port promises, for any Address, with no network
+ * call and no API key.
  */
 export function createInMemoryTransferSource(
   transfers: Transfer[] = [],
   truncatedNetworks: NetworkId[] = [],
 ): TransferSource {
   return {
-    async listTransfers() {
+    async listTransfers(_walletAddress, tokens) {
+      const asked = new Set(tokens.map(refKey));
       return {
-        transfers: transfers.map(t => ({ ...t })),
+        transfers: transfers
+          .filter(t => t.tokenAddress === null || asked.has(refKey(t)))
+          .map(t => ({ ...t })),
         truncatedNetworks: [...truncatedNetworks],
       };
     },

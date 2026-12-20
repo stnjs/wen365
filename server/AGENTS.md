@@ -20,7 +20,7 @@ Three ADRs shape this directory. Read them before writing server code:
 | `server/mappers/`   | Pure functions turning Alchemy shapes into DTOs from `shared/types/`.                                                     |
 | `server/utils/`     | Validation, retry, logging, formatting helpers.                                                                           |
 | `server/config/`    | Active Network set, derived from the shared registry and narrowed by `SUPPORTED_NETWORKS` (ADR-0006).                     |
-| `server/constants/` | Static data such as the blacklisted-Token list.                                                                           |
+| `server/constants/` | Static data: the blacklisted-Token list and the known-Token list, which `pnpm known-tokens` writes (ADR-0007).            |
 | `server/types/`     | Server-only types and Zod schemas (Alchemy response shapes live in `server/providers/alchemy/`, see ADR-0008).            |
 
 ## Handler shape

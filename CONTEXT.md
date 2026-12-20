@@ -29,7 +29,7 @@ A persisted row in `portfolio_snapshots` recording a Wallet's total Portfolio va
 _Avoid_: history entry, record, checkpoint (the table name is the noun).
 
 **Network**:
-A supported EVM chain, identified by a registry slug (e.g. `eth-mainnet`, `base-mainnet`) that each Data provider may name differently. The single source of truth is the shared `Network` registry at [`shared/config/networks.ts`](./shared/config/networks.ts) — every other consumer (server `SUPPORTED_NETWORKS`, wagmi `networks`, `NetworkId` type, landing page count) derives from it.
+A supported EVM chain, identified by a registry slug (e.g. `eth-mainnet`, `base-mainnet`) that each Data provider may name differently. The single source of truth is the shared `Network` registry at [`shared/config/networks.ts`](./shared/config/networks.ts) — every other consumer (server `SUPPORTED_NETWORKS`, wagmi `networks`, `NetworkId` type, landing page count, the known-Token list's script) derives from it.
 _Avoid_: chain, blockchain (`chainId` is fine when referring specifically to the EIP-155 integer).
 
 **Data provider**:
@@ -55,6 +55,10 @@ _Avoid_: age, holding time.
 **Long-term date**:
 The first calendar date on which a Lot counts as held long-term: the same date one year after purchase, plus one day, in the browser's time zone.
 _Avoid_: tax-free date, maturity date, unlock date.
+
+**Known-Token list**:
+The committed contracts of CoinGecko's top coins on each Network, written by `pnpm known-tokens`, so a held Token's transfers are also read on Networks it has left. See [ADR-0007](./docs/adr/0007-holding-period-tracker.md).
+_Avoid_: token list, allowlist, whitelist.
 
 ## Relationships
 
