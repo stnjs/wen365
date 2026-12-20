@@ -224,6 +224,28 @@ describe("alchemy transfer source", () => {
     expect(history.transfers.length).toBeGreaterThan(0);
   });
 
+  // Bug: after one list failed, the other worker kept starting the remaining
+  // lists, spending Alchemy calls on a read that had already failed.
+  it("starts no further list once one has failed", async () => {
+    mockFetch.mockImplementation(async (_url: string, options: { body: { params: Params[] } }) => {
+      if (options.body.params[0]?.toAddress) return { result: { transfers: "nope" } };
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      return transfersPage([]);
+    });
+
+    const err = await settle(
+      createAlchemyTransferSource("key", [
+        "eth-mainnet",
+        "base-mainnet",
+        "arb-mainnet",
+      ]).listTransfers(WALLET, []),
+    ).catch(e => e);
+
+    expect(DomainError.is(err) && err.kind).toBe("upstreamFailed");
+    // Ethereum's two lists were in flight; the other four never started.
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
   it("maps HTTP 429 to a rateLimited error", async () => {
     mockFetch.mockRejectedValue(Object.assign(new Error("slow down"), { statusCode: 429 }));
 

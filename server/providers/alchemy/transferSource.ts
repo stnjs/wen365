@@ -138,14 +138,23 @@ function toTransfer(
   };
 }
 
-/** Runs tasks with at most `limit` in flight; rejects on the first failure. */
+/**
+ * Runs tasks with at most `limit` in flight; rejects on the first failure and
+ * starts no task after it, since the read has already failed.
+ */
 async function runLimited<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
   const results: T[] = new Array(tasks.length);
   let next = 0;
+  let failed = false;
   const worker = async () => {
-    for (let index = next++; index < tasks.length; index = next++) {
+    for (let index = next++; !failed && index < tasks.length; index = next++) {
       const task = tasks[index];
-      if (task) results[index] = await task();
+      try {
+        if (task) results[index] = await task();
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
