@@ -15,6 +15,7 @@
     "type-check": "nuxt typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "known-tokens": "node scripts/known-tokens.mjs",
     "test": "vitest",
     "test:unit": "vitest --project unit",
     "test:nuxt": "vitest --project nuxt",
