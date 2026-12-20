@@ -23,7 +23,9 @@ export function poolKey(network: NetworkId, tokenAddress: string | null): string
 }
 
 const keyOf = (t: Transfer) => poolKey(t.network, t.tokenAddress);
-const timeOf = (t: Transfer) => Date.parse(t.timestamp);
+
+/** A transfer with its timestamp parsed once, since the replay compares it many times. */
+type TimedTransfer = Transfer & { at: number };
 
 /** Both amounts at the larger of the two decimals, so they compare exactly. */
 function atCommonScale(
@@ -41,11 +43,11 @@ function rescale(amount: bigint, from: number, to: number): bigint {
 }
 
 /** Whether `arrival` looks like the units of `send` arriving over a bridge (AC-4's rule). */
-function isCarryOf(send: Transfer, arrival: Transfer): boolean {
+function isCarryOf(send: TimedTransfer, arrival: TimedTransfer): boolean {
   if (arrival.network === send.network) return false;
   if (!send.symbol || !arrival.symbol) return false;
   if (send.symbol.toUpperCase() !== arrival.symbol.toUpperCase()) return false;
-  const gap = timeOf(arrival) - timeOf(send);
+  const gap = arrival.at - send.at;
   if (gap < 0 || gap > CARRY_WINDOW_MS) return false;
   const [sent, arrived] = atCommonScale(
     send.amount,
@@ -61,15 +63,25 @@ function isCarryOf(send: Transfer, arrival: Transfer): boolean {
  * the same units arriving over a bridge. Each send and arrival pairs at most
  * once. Returns arrival id → send id.
  */
-function matchCarries(transfers: Transfer[]): Map<string, string> {
-  const byTime = [...transfers].sort((a, b) => timeOf(a) - timeOf(b) || a.id.localeCompare(b.id));
+function matchCarries(transfers: TimedTransfer[]): Map<string, string> {
+  const byTime = [...transfers].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
   const arrivals = byTime.filter(t => t.direction === "in");
   const matched = new Map<string, string>();
 
+  // Sends come in time order, so an arrival earlier than one send is earlier than
+  // every later send too: each search starts at `first` and stops past the window.
+  let first = 0;
   for (const send of byTime) {
     if (send.direction !== "out") continue;
-    const arrival = arrivals.find(a => !matched.has(a.id) && isCarryOf(send, a));
-    if (arrival) matched.set(arrival.id, send.id);
+    while ((arrivals[first]?.at ?? Infinity) < send.at) first += 1;
+    for (let i = first; i < arrivals.length; i += 1) {
+      const arrival = arrivals[i];
+      if (!arrival || arrival.at - send.at > CARRY_WINDOW_MS) break;
+      if (!matched.has(arrival.id) && isCarryOf(send, arrival)) {
+        matched.set(arrival.id, send.id);
+        break;
+      }
+    }
   }
   return matched;
 }
@@ -95,9 +107,15 @@ function takeOldest(pool: Lot[], amount: bigint): Lot[] {
 /** Keeps the pool ordered by purchase date, so FIFO sends the oldest units first. */
 function insertByDate(pool: Lot[], lot: Lot): void {
   const at = Date.parse(lot.acquiredAt);
+  const last = pool.at(-1);
+  // Plain arrivals replay in time order and so belong at the end; only carried
+  // Lots, which keep older dates, need the scan.
+  if (!last || Date.parse(last.acquiredAt) <= at) {
+    pool.push(lot);
+    return;
+  }
   const index = pool.findIndex(l => Date.parse(l.acquiredAt) > at);
-  if (index === -1) pool.push(lot);
-  else pool.splice(index, 0, lot);
+  pool.splice(index, 0, lot);
 }
 
 /**
@@ -127,17 +145,15 @@ function carriedLots(sentLots: Lot[], sentDecimals: number, arrival: Transfer): 
  * send splits it. A send beyond every known arrival takes what there is.
  */
 export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
-  const carries = matchCarries(transfers);
+  const timed: TimedTransfer[] = transfers.map(t => ({ ...t, at: Date.parse(t.timestamp) }));
+  const carries = matchCarries(timed);
   const carriedSends = new Set(carries.values());
 
   // At one instant, plain arrivals go before sends (a send cannot spend units
   // that arrive later), and carried arrivals after them (their send must run first).
   const sameInstantOrder = (t: Transfer) => (t.direction === "out" ? 1 : carries.has(t.id) ? 2 : 0);
-  const ordered = [...transfers].sort(
-    (a, b) =>
-      timeOf(a) - timeOf(b) ||
-      sameInstantOrder(a) - sameInstantOrder(b) ||
-      a.id.localeCompare(b.id),
+  const ordered = timed.sort(
+    (a, b) => a.at - b.at || sameInstantOrder(a) - sameInstantOrder(b) || a.id.localeCompare(b.id),
   );
 
   const pools = new Map<string, Lot[]>();
