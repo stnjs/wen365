@@ -43,6 +43,13 @@ path: full
 
 ## Corrections
 
+- @coderabbitai `app/components/holdingPeriod/HoldingPeriodCard.vue:156` countdowns built once from `new Date()` did not move on at midnight on an open dashboard → `clock-read-once`
+- @coderabbitai `server/providers/alchemy/transferSource.ts:148` `runLimited` kept starting transfer lists after one had failed → `work-after-failure`
+- @coderabbitai `server/providers/transferSource.inmemory.ts:19` the in-memory transfer source returned truncated Networks' transfers that the port promises to leave out → `stand-in-drifts-from-port`
+- @coderabbitai `server/utils/fifo.ts:131` carried Lots were rescaled one by one, so fractions lost across decimals became a transfer-dated remainder → `per-item-rounding`
+- @coderabbitai `server/utils/fifo.ts:154` a send in the same block as a carried arrival ran before the carry and spent the newer Lot → `tie-order-ignores-dependencies`
+- @coderabbitai `test/nuxt/components/holdingPeriod/HoldingPeriodCard.test.ts:116` the card tests built UTC instants and failed in time zones of UTC+12 and beyond → `time-zone-dependent-test`
+
 ## Self-caught
 
 - "holdings", an avoided alias of Portfolio, named Lot types, files and functions → `avoided-alias-in-names`
