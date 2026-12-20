@@ -8,6 +8,6 @@ rejected-reason:
 
 A detail the approved plan or a criterion names is left out of the contract or the build, often at one viewport or state.
 
-**Bad:** a column hidden below `sm` with no stacked copy, or a plan's footer line never rendered
+**Bad:** the plan's date rule, a table keyed by purchase date, left out of every criterion and found only in the build
 
 **Good:** carry each plan detail into a criterion, and check it at every width and state the criteria list

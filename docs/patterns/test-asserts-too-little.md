@@ -8,6 +8,6 @@ rejected-reason:
 
 A test named after a behaviour does not assert the value that shows it.
 
-**Bad:** a demo-data test that checks a list is non-empty but never a date
+**Bad:** a threshold tested on the shortfall side only, so a wrong surplus rule still passes
 
-**Good:** hand-typed expected dates, call counts and flags
+**Good:** hand-typed expected values on each side of the threshold, call counts and flags
