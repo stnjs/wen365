@@ -43,3 +43,6 @@ A person connected with their Wallet sees, for every Token in their Portfolio, w
 ## Amendments
 
 <!-- After approval only. Each: `- YYYY-MM-DD — AC-n: what changed — why`. Bump `approved:` in the same commit, only on the human's explicit approval. Never edit anything above this section after approval. -->
+
+- 2026-12-20 — AC-5: beside the Portfolio's Tokens, each Network's read also asks for the contracts the known-Token list gives there for every held Token on that list; `pnpm known-tokens` writes the list from CoinGecko's top coins by market value, and a Token that only copies a listed symbol never reads them. Verify: test — a service test where a whole-balance USDC bridge to Arbitrum keeps its Ethereum purchase date and a look-alike USDC is dated on arrival, and a script test on trimmed CoinGecko answers — chosen in review, so a bridge that moves a Token's whole balance keeps its purchase dates.
+- 2026-12-20 — AC-8: ADR-0007, `CONTEXT.md`, the README and `server/AGENTS.md` also describe the known-Token list, its script, and that a Token off the list still restarts after a whole-balance bridge — the same review decision.
