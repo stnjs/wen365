@@ -25,8 +25,8 @@ We compute Lots on each request from the whole transfer history and store nothin
 ## Consequences
 
 - **Positive**: Nothing is stored, so there is no schema, migration or stale cache; a fix to the replay applies to every Wallet at once.
-- **Positive**: Dates err late, not early, except for a false carry match, which is labelled, and gas: the history misses gas paid in the native Token, so a later bridge of it can carry up to that amount with an older date than FIFO gives.
+- **Positive**: Dates err late, not early, except for a false carry match, which is labelled, and gas: the history misses gas paid in the native Token, so a later bridge of it can carry up to that amount with an older date than the true one.
 - **Negative**: Each load costs about 11 Alchemy calls (roughly 1,560 compute units); TanStack Query keeps the answer for 10 minutes. Listed contracts join those calls, but a busy listed Token adds pages and can push a Network past the cap. Wallets with more than 10,000 transfers in one list on a Network see "history too long" there.
-- **Negative**: Exchange purchases show their withdrawal date, swaps, moves between own Addresses and whole-balance bridges of Tokens off the known-Token list restart the clock (CoinGecko files some bridged versions, such as USDT outside Ethereum, as separate coins), and units the data cannot explain (gas, internal ETH where Alchemy has no internal transfers, WETH wraps logged as deposits) show as date unknown.
+- **Negative**: Exchange purchases show their withdrawal date, swaps, moves between own Addresses and whole-balance bridges of Tokens off the known-Token list restart the clock (CoinGecko files some bridged versions, such as USDT outside Ethereum, as separate coins), and units the data cannot explain (internal ETH where Alchemy has no internal transfers, WETH wraps logged as deposits) show as date unknown.
 - **Neutral**: The known-Token list ages: a Token that joins CoinGecko's top coins is covered after the next rerun of `pnpm known-tokens`.
 - **Neutral**: Manual purchase dates, storing transfers, multi-Address carrying and a second Data provider are later changes behind the same port.
