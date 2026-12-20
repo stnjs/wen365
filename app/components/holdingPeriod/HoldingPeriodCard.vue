@@ -152,8 +152,14 @@ interface HoldingPeriodCardProps {
 const props = defineProps<HoldingPeriodCardProps>();
 const emit = defineEmits<{ retry: [] }>();
 
-// Dates are read in the browser's time zone (ADR-0007).
-const rows = computed<TokenRow[]>(() => buildTokenRows(props.lots?.tokens ?? [], new Date()));
+// Dates are read in the browser's time zone (ADR-0007). The rows follow the
+// local calendar day, so a dashboard left open moves its countdowns on at
+// midnight, and the minute-by-minute clock alone rebuilds nothing.
+const now = useNow({ interval: 60_000 });
+const today = computed(() => calendarDate(now.value));
+const rows = computed<TokenRow[]>(() =>
+  buildTokenRows(props.lots?.tokens ?? [], new Date(`${today.value}T12:00:00`)),
+);
 
 const NUMERIC = "text-end tabular-nums";
 const WIDE_ONLY = "hidden sm:table-cell";

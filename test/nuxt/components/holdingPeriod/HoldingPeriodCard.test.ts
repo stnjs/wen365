@@ -8,8 +8,8 @@ import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue"
 // the contract adds that the card repeats the landing page's "Not financial or
 // tax advice".
 //
-// Instants sit at 12:00 UTC so the calendar date is the same in every time
-// zone from UTC-11 to UTC+11, whatever zone the test runner uses.
+// Instants sit at local noon, so each calendar date is the one written in
+// whatever time zone the test runner uses.
 
 // Nuxt UI stubs keep the parts of each primitive's interface the card uses:
 // UAccordion's `items`, `value-key`, default (trigger) and `body` slots; UTable's
@@ -57,6 +57,8 @@ const uiStubs = {
   },
 };
 
+const localNoon = (date: string) => new Date(`${date}T12:00:00`).toISOString();
+
 const meta = (symbol: string) => ({ symbol, name: symbol, decimals: 18, logo: null });
 const lot = (
   acquiredAt: string | null,
@@ -80,13 +82,13 @@ const token = (
 
 const LOTS: LotsDto = {
   tokens: [
-    token("POL", [lot("2024-05-01T12:00:00Z", 10, 8)]),
+    token("POL", [lot(localNoon("2024-05-01"), 10, 8)]),
     token("ARB", [], { historyTooLong: true }),
     token("UNK", [lot(null, 3, 10, "unknown")]),
-    token("LINK", [lot("2026-01-01T12:00:00Z", 5, 70)]),
+    token("LINK", [lot(localNoon("2026-01-01"), 5, 70)]),
     token("ETH", [
-      lot("2024-01-10T12:00:00Z", 1, 3000),
-      lot("2025-12-24T12:00:00Z", 0.5, 1500, "bridge"),
+      lot(localNoon("2024-01-10"), 1, 3000),
+      lot(localNoon("2025-12-24"), 0.5, 1500, "bridge"),
     ]),
   ],
 };
@@ -113,7 +115,7 @@ const lotCells = (wrapper: Card) =>
 describe("HoldingPeriodCard", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-20T12:00:00Z"));
+    vi.setSystemTime(new Date(localNoon("2026-12-20")));
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -139,6 +141,25 @@ describe("HoldingPeriodCard", () => {
       "Date unknown",
       "History too long",
     ]);
+  });
+
+  // Bug: a dashboard left open past midnight kept the previous day's countdowns.
+  it("moves the countdowns on when the local day changes", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date("2026-12-24T23:59:00"));
+    const wrapper = await mountCard({ lots: LOTS });
+    const ethSummary = () =>
+      wrapper
+        .findAll("button[aria-expanded]")
+        .find(row => row.find("[data-testid='row-symbol']").text() === "ETH")
+        ?.find("[data-testid='row-summary']")
+        .text();
+    expect(ethSummary()).toBe("Long-term 25 Dec 2026 · 1 day");
+
+    vi.advanceTimersByTime(2 * 60_000);
+    await nextTick();
+
+    expect(ethSummary()).toBe("All dated Lots long-term");
   });
 
   it("expands a row into a table of its Lots with their countdowns", async () => {
