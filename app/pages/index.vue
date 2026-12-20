@@ -239,7 +239,7 @@
         </p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div
           v-for="item in roadmapItems"
           :key="item.title"
@@ -449,12 +449,6 @@ const { loggedIn } = useUserSession();
 const isConnected = computed<boolean>(() => accountData.value?.isConnected || false);
 
 const roadmapItems = [
-  {
-    icon: "i-lucide-hourglass",
-    title: "Holding-period tracker",
-    description:
-      "Per-lot FIFO countdown to the 1-year long-term holding threshold. The feature that started this project.",
-  },
   {
     icon: "i-lucide-users",
     title: "Multi-Wallet Aggregation",
