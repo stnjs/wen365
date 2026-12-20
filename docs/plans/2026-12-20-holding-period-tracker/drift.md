@@ -71,6 +71,8 @@ path: full
 - no run showed the new tests failing against broken code → `missing-red-evidence`
 - a bridge of a Token's whole balance restarted its dates, since the Network it left was never read → `query-scope-misses-history`
 - a bridge's send ran before another send in its block and carried the oldest Lot's date → `unchecked-tie-order`
+- a two-hop bridge's onward send, in the block where its carried arrival landed, ran by id and carried the oldest Lot's date → `unchecked-tie-order`
+- `fifo.ts` and ADR-0007 said a carried date is never early and listed gas as date unknown, though gas the history misses can date a bridge early → `inaccurate-comment`
 
 ## Friction
 
