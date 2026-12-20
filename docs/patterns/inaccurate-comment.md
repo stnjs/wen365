@@ -10,4 +10,4 @@ A comment claims something the code does not do.
 
 **Bad:** "two calls in flight stay under the plan's rate limit" when two workers bound concurrency, not rate
 
-**Good:** "two calls in flight limit bursts; the retry absorbs a 429"
+**Good:** "two calls in flight limit bursts; retries can absorb a transient 429"

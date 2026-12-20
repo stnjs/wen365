@@ -105,7 +105,7 @@ logWarn("24h delta unavailable", { walletAddress, kind: err.kind, message: err.m
 
 ## Data rules
 
-- Keep Alchemy-shaped types and their parsing inside `server/providers/alchemy/`; only that folder and `providersFromEvent` may import it (ESLint enforces this). Adapters return DTOs from `shared/types/` (ADR-0003, ADR-0008).
+- Keep Alchemy-shaped types and their parsing inside `server/providers/alchemy/`; only that folder and `providersFromEvent` may import it (ESLint enforces this). Adapters return provider-neutral types: DTOs from `shared/types/` when the client sees them, or the port's own server-only types, such as `TransferHistory` in `server/providers/transferSource.ts`, when only services do (ADR-0003, ADR-0008).
 - Mappers are pure functions. Network I/O belongs in provider adapters and repos (plus the retry, logging, and Supabase-client helpers in `server/utils/`).
 - Services are tested with `createInMemoryWalletRepo()` / `createInMemorySnapshotRepo()` — keep them free of `H3Event` so that stays possible.
 

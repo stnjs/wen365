@@ -6,8 +6,8 @@ promoted-to:
 rejected-reason:
 ---
 
-A new module ships with no test of its own, often with logic duplicated where a test would have caught it.
+A new module's logic ships with no test reaching it at any seam, often duplicated where a test would have caught it.
 
 **Bad:** a new mapper with two functions that each handle the undated case
 
-**Good:** one mapper function and a unit test of its cases
+**Good:** one mapper function, tested at the cheapest seam that sees its cases; coverage at a higher seam counts

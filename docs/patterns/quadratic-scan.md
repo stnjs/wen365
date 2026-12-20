@@ -10,4 +10,4 @@ A loop over a growing history rescans earlier items or re-parses values on every
 
 **Bad:** matching each send against every earlier arrival with `Date.parse` per pair
 
-**Good:** parse once, walk a forward-only index bounded by the window
+**Good:** parse once, and bound each step's search: a forward-only index stops past the window, but check how many candidates the window itself can hold
