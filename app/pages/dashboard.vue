@@ -78,16 +78,33 @@
               </UCard>
             </div>
 
-            <!-- Middle Section: Holding-period tracker & Allocation -->
+            <!-- Middle Section: Holding-period tracker (placeholder) & Allocation -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <HoldingPeriodCard
-                class="lg:col-span-2"
-                :lots="lots"
-                :is-loading="lotsLoading"
-                :is-error="lotsError !== null"
-                :is-unauthorized="lotsUnauthorized"
-                @retry="refetchLots()"
-              />
+              <!-- Holding-period tracker — roadmap feature, see README -->
+              <UCard class="bg-app-card border-muted lg:col-span-2">
+                <template #header>
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <UIcon name="i-lucide-hourglass" class="size-3.5 text-amber-400" />
+                      <span class="font-medium">Holding-period tracker</span>
+                    </div>
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                    >
+                      Coming soon
+                    </span>
+                  </div>
+                </template>
+                <div class="p-6 flex flex-col items-start justify-center gap-3 h-full min-h-40">
+                  <p class="text-sm text-muted leading-relaxed max-w-lg">
+                    Per-lot FIFO countdown to the 1-year long-term holding threshold.
+                  </p>
+                  <p class="text-xs text-dimmed">
+                    Track which holdings are about to mature and which are still inside the
+                    speculative window.
+                  </p>
+                </div>
+              </UCard>
 
               <!-- Asset Allocation Card -->
               <UCard class="bg-app-card border-muted">
@@ -122,8 +139,6 @@ import AssetsTable from "~/components/portfolio/AssetsTable/AssetsTable.vue";
 import AssetAllocationChart from "~/components/AssetAllocationChart.vue";
 import PortfolioChart from "~/components/portfolio/PortfolioChart.vue";
 import NetWorthCard from "~/components/portfolio/NetWorthCard.vue";
-import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
-import { useLots } from "~/composables/queries/useLots";
 
 const accountData = useAppKitAccount();
 const address = computed<string | undefined>(() => accountData.value?.address);
@@ -137,14 +152,6 @@ const {
   refetch: refetchPortfolio,
   dataUpdatedAt,
 } = usePortfolio(address, { demo: showDemo });
-
-const {
-  data: lots,
-  isLoading: lotsLoading,
-  error: lotsError,
-  isUnauthorized: lotsUnauthorized,
-  refetch: refetchLots,
-} = useLots(address, { demo: showDemo });
 
 const lastUpdated = computed<string>(() => {
   if (!dataUpdatedAt.value) return "";

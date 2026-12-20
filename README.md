@@ -26,7 +26,7 @@
 - **SIWE wallet auth.** Sign-In with Ethereum (EIP-4361) via Reown AppKit + Wagmi + Viem. Server-side nonce, signature verification, and an encrypted session cookie.
 - **Multi-chain portfolio.** Aggregates token balances and USD values across **Ethereum, Base, Arbitrum, Optimism, and Polygon** through the Alchemy API. Dust and known-spam tokens filtered out at the seam.
 - **Daily snapshots.** A Vercel Cron writes one `portfolio_snapshots` row per Wallet per day to Supabase, which powers the value-over-time chart and 24-hour delta.
-- **Holding-period tracking.** Many tax regimes treat crypto held longer than a year differently. The dashboard replays each Token's transfer history into FIFO Lots and shows, per Lot, its purchase date, its Long-term date (one year and a day later) and the days left. Units the history cannot explain show as "date unknown", never with an invented date.
+- **Holding-period tracking _(next)._** Many tax regimes treat crypto held longer than a year more favorably (long-term capital gains, or in some jurisdictions outright tax-free). The next milestone is a per-lot FIFO countdown that tells you exactly when each holding crosses the 1-year line.
 
 ## Why it exists
 
@@ -176,6 +176,7 @@ When a PR is merged or closed, [`cleanup-previews.yml`](./.github/workflows/clea
 
 Next things I'd build, in rough order:
 
+- **Holding-period tracker** — FIFO per Token, with a per-lot countdown to the 1-year long-term holding threshold. The feature that started this project.
 - **Multi-Wallet aggregation** — track several Addresses under one Session.
 - **NFT line in the Portfolio** — alongside fungible Tokens.
 - **Push notifications** — opt-in alerts when a Portfolio crosses a threshold.

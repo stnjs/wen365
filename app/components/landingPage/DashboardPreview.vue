@@ -151,7 +151,7 @@
             </div>
           </div>
 
-          <!-- Middle: Holding-period tracker (2/3) + Allocation (1/3) -->
+          <!-- Middle: Holding-period tracker (2/3, future-state mock) + Allocation (1/3) -->
           <div class="grid grid-cols-1 lg:grid-cols-3 border-b border-muted">
             <div
               class="lg:col-span-2 flex flex-col border-b lg:border-b-0 lg:border-r border-muted"
@@ -163,7 +163,11 @@
                   <UIcon name="i-lucide-hourglass" class="size-3.5 text-amber-400 shrink-0" />
                   <span class="text-sm font-medium truncate">Holding-period tracker</span>
                 </div>
-                <span class="shrink-0 text-[10px] text-dimmed">FIFO per Token</span>
+                <span
+                  class="shrink-0 px-1.5 py-1 rounded-sm text-[10px] font-medium uppercase tracking-wide leading-none bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                >
+                  Coming soon
+                </span>
               </div>
 
               <div class="p-4 md:p-6 space-y-4">
