@@ -66,7 +66,8 @@
           History too long: this Network has too many transfers to date these Lots.
         </p>
         <!-- Fixed column widths keep the columns of every expanded Token aligned; below
-             sm the value sits under the amount so the table fits a phone. -->
+             sm the value sits under the amount and the Long-term date under the days
+             left, so the table fits a phone. -->
         <UTable
           v-else
           :data="row.lots"
@@ -106,22 +107,27 @@
             }}
           </template>
           <template #daysLeft-cell="{ row: lotRow }">
-            <UBadge
-              v-if="lotRow.original.countdown?.isLongTerm"
-              color="success"
-              variant="subtle"
-              size="sm"
-            >
-              Long-term
-            </UBadge>
-            <span v-else-if="lotRow.original.countdown">{{
-              daysLabel(lotRow.original.countdown.daysLeft)
-            }}</span>
+            <template v-if="lotRow.original.countdown">
+              <UBadge
+                v-if="lotRow.original.countdown.isLongTerm"
+                color="success"
+                variant="subtle"
+                size="sm"
+              >
+                Long-term
+              </UBadge>
+              <span v-else>{{ daysLabel(lotRow.original.countdown.daysLeft) }}</span>
+              <span class="block text-xs text-dimmed sm:hidden">{{
+                formatCalendarDate(lotRow.original.countdown.longTermDate)
+              }}</span>
+            </template>
             <span v-else class="text-dimmed">—</span>
           </template>
         </UTable>
       </template>
     </UAccordion>
+
+    <p class="mt-4 text-xs text-dimmed">Not financial or tax advice.</p>
   </UCard>
 </template>
 
@@ -156,7 +162,7 @@ const columns: TableColumn<LotRow>[] = [
   {
     id: "purchaseDate",
     header: "Purchase date",
-    meta: { class: { th: "w-[45%] sm:w-[28%]" } },
+    meta: { class: { th: "w-[40%] sm:w-[28%]" } },
   },
   {
     id: "amount",
@@ -177,7 +183,7 @@ const columns: TableColumn<LotRow>[] = [
     id: "daysLeft",
     header: "Days left",
     meta: {
-      class: { th: `w-[25%] sm:w-[16%] ${NUMERIC}`, td: `${NUMERIC} whitespace-nowrap` },
+      class: { th: `w-[30%] sm:w-[16%] ${NUMERIC}`, td: `${NUMERIC} whitespace-nowrap` },
     },
   },
 ];

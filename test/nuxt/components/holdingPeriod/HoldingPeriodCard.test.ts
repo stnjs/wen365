@@ -4,7 +4,9 @@ import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue"
 
 // Intent: the approved tracker contract, AC-7 — one row per Token, soonest
 // upcoming Long-term date first, expanding into Lots; neutral "long-term"
-// wording; loading, error, empty and expired-Session states.
+// wording; loading, error, empty and expired-Session states. The plan behind
+// the contract adds that the card repeats the landing page's "Not financial or
+// tax advice".
 //
 // Instants sit at 12:00 UTC so the calendar date is the same in every time
 // zone from UTC-11 to UTC+11, whatever zone the test runner uses.
@@ -103,6 +105,8 @@ function rowTrigger(wrapper: Card, index: number) {
   return trigger;
 }
 
+// A cell's text includes its phone-width copy (the value under the amount, the
+// Long-term date under the days left), which CSS hides from the sm breakpoint up.
 const lotCells = (wrapper: Card) =>
   wrapper.findAll("tbody tr").map(r => r.findAll("td").map(td => td.text()));
 
@@ -148,14 +152,14 @@ describe("HoldingPeriodCard", () => {
         "1.0000$3,000.00",
         "$3,000.00",
         "11 Jan 2025",
-        "Long-term",
+        "Long-term 11 Jan 2025",
       ],
       [
         "24 Dec 2025Carried across Networks",
         "0.500000$1,500.00",
         "$1,500.00",
         "25 Dec 2026",
-        "5 days",
+        "5 days25 Dec 2026",
       ],
     ]);
   });
@@ -187,6 +191,12 @@ describe("HoldingPeriodCard", () => {
 
     expect(wrapper.text()).toContain("Long-term");
     expect(wrapper.text().toLowerCase()).not.toContain("tax-free");
+  });
+
+  it("repeats that it is not financial or tax advice", async () => {
+    const wrapper = await mountCard({ lots: LOTS });
+
+    expect(wrapper.text()).toContain("Not financial or tax advice.");
   });
 
   it("shows placeholders while loading", async () => {
