@@ -1,8 +1,8 @@
 <template>
   <UCard class="bg-app-card border-muted">
     <template #header>
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <div class="flex items-center gap-2 whitespace-nowrap">
           <UIcon name="i-lucide-hourglass" class="size-3.5 text-amber-400" />
           <h2 class="font-medium">Holding-period tracker</h2>
         </div>
@@ -37,12 +37,12 @@
       <li v-for="row in rows" :key="row.key" class="py-2">
         <button
           type="button"
-          class="w-full flex items-center justify-between gap-3 text-left rounded-md px-1 py-1 hover:bg-elevated/50"
+          class="w-full flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 text-left rounded-md px-1 py-1 hover:bg-elevated/50"
           :aria-expanded="expanded.has(row.key)"
           :aria-controls="`lots-${row.key}`"
           @click="toggle(row.key)"
         >
-          <span class="flex items-center gap-2 min-w-0">
+          <span class="flex items-center gap-2 min-w-0 max-w-full">
             <UIcon
               :name="expanded.has(row.key) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
               class="size-4 shrink-0 text-dimmed"
@@ -54,7 +54,10 @@
               networkToNameMap[row.token.network]
             }}</span>
           </span>
-          <span class="text-xs sm:text-sm text-muted text-right" data-testid="row-summary">
+          <span
+            class="pl-6 sm:pl-0 text-xs sm:text-sm text-muted sm:text-right"
+            data-testid="row-summary"
+          >
             {{ summary(row) }}
           </span>
         </button>
@@ -64,16 +67,32 @@
             History too long: this Network has too many transfers to date these Lots.
           </p>
           <div v-else class="overflow-x-auto">
-            <table class="w-full text-sm">
+            <!-- Fixed column widths keep the columns of every expanded Token aligned; below
+                 sm the value sits under the amount so the table fits a phone. -->
+            <table class="w-full table-fixed text-sm">
               <thead class="text-xs text-dimmed">
                 <tr>
-                  <th scope="col" class="text-left font-normal py-1 pr-3">Purchase date</th>
-                  <th scope="col" class="text-right font-normal py-1 pr-3">Amount</th>
-                  <th scope="col" class="text-right font-normal py-1 pr-3">Value today</th>
-                  <th scope="col" class="text-left font-normal py-1 pr-3 hidden sm:table-cell">
+                  <th scope="col" class="w-[45%] sm:w-[28%] text-left font-normal py-1 pr-3">
+                    Purchase date
+                  </th>
+                  <th scope="col" class="w-[30%] sm:w-[17%] text-right font-normal py-1 pr-3">
+                    Amount
+                  </th>
+                  <th
+                    scope="col"
+                    class="sm:w-[18%] text-right font-normal py-1 pr-3 hidden sm:table-cell"
+                  >
+                    Value today
+                  </th>
+                  <th
+                    scope="col"
+                    class="sm:w-[21%] text-left font-normal py-1 pl-3 pr-3 hidden sm:table-cell"
+                  >
                     Long-term date
                   </th>
-                  <th scope="col" class="text-right font-normal py-1">Days left</th>
+                  <th scope="col" class="w-[25%] sm:w-[16%] text-right font-normal py-1">
+                    Days left
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -91,15 +110,18 @@
                     }}</span>
                   </td>
                   <td class="py-1 pr-3 text-right tabular-nums">
-                    {{ formatBalance(lotRow.lot.amount) }}
+                    <span class="block">{{ formatBalance(lotRow.lot.amount) }}</span>
+                    <span class="block text-xs text-dimmed sm:hidden">{{
+                      formatValue(lotRow.lot.value)
+                    }}</span>
                   </td>
-                  <td class="py-1 pr-3 text-right tabular-nums">
-                    {{ formatCurrency(lotRow.lot.value) }}
+                  <td class="py-1 pr-3 text-right tabular-nums hidden sm:table-cell">
+                    {{ formatValue(lotRow.lot.value) }}
                   </td>
-                  <td class="py-1 pr-3 hidden sm:table-cell">
+                  <td class="py-1 pl-3 pr-3 hidden sm:table-cell">
                     {{ lotRow.countdown ? formatCalendarDate(lotRow.countdown.longTermDate) : "—" }}
                   </td>
-                  <td class="py-1 text-right tabular-nums">
+                  <td class="py-1 text-right tabular-nums whitespace-nowrap">
                     <UBadge
                       v-if="lotRow.countdown?.isLongTerm"
                       color="success"
@@ -143,6 +165,10 @@ const expanded = ref<Set<string>>(new Set());
 const rows = computed<HoldingRow[]>(() =>
   buildHoldingRows(props.holdings?.tokens ?? [], new Date()),
 );
+
+function formatValue(value: number): string {
+  return formatCurrency(value, { minimumFractionDigits: 2 });
+}
 
 function daysLabel(days: number): string {
   return days === 1 ? "1 day" : `${days} days`;

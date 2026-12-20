@@ -116,8 +116,14 @@ describe("HoldingPeriodCard", () => {
       .findAll("[data-testid='lot-row']")
       .map(r => r.findAll("td").map(td => td.text()));
     expect(cells).toEqual([
-      ["10 Jan 2024Bought or swapped", "1.0000", "$3,000", "11 Jan 2025", "Long-term"],
-      ["24 Dec 2025Carried across Networks", "0.500000", "$1,500", "25 Dec 2026", "5 days"],
+      ["10 Jan 2024Bought or swapped", "1.0000$3,000.00", "$3,000.00", "11 Jan 2025", "Long-term"],
+      [
+        "24 Dec 2025Carried across Networks",
+        "0.500000$1,500.00",
+        "$1,500.00",
+        "25 Dec 2026",
+        "5 days",
+      ],
     ]);
     expect(rowButton(wrapper, 0).attributes("aria-expanded")).toBe("true");
   });
@@ -130,7 +136,9 @@ describe("HoldingPeriodCard", () => {
     const cells = wrapper
       .findAll("[data-testid='lot-row']")
       .map(r => r.findAll("td").map(td => td.text()));
-    expect(cells).toEqual([["Date unknownNot in the transfer history", "3.0000", "$10", "—", "—"]]);
+    expect(cells).toEqual([
+      ["Date unknownNot in the transfer history", "3.0000$10.00", "$10.00", "—", "—"],
+    ]);
   });
 
   it("explains a Token whose history is too long instead of listing Lots", async () => {
