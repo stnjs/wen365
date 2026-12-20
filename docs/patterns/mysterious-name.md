@@ -8,6 +8,6 @@ rejected-reason:
 
 A function or variable name does not say what it decides or holds.
 
-**Bad:** `qualifies(send, arrival)`, `rank(a, b)`
+**Bad:** `qualifies(send, arrival)`, `rank(transfer)`
 
-**Good:** `isCarryOf(send, arrival)`, `sameInstantOrder(a, b)`
+**Good:** `isCarryOf(send, arrival)`, `sameInstantOrder(transfer)`
