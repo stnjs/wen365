@@ -1,7 +1,7 @@
 import { parseUnits } from "viem";
 import type { BalanceSource, TransferSource } from "@server/providers";
 import { getPortfolio } from "@server/services/portfolio.service";
-import { mapToLotDto, mapToUnknownLotDto } from "@server/mappers/holdings.mapper";
+import { mapToLotDto } from "@server/mappers/lot.mapper";
 import { poolKey, replayLots, squareWithBalance, type Lot } from "@server/utils/fifo";
 
 // Same fallback the Portfolio uses when a Token reports no decimals.
@@ -17,11 +17,11 @@ function balanceUnits(balance: number, decimals: number): bigint {
   return parseUnits(balance.toFixed(Math.min(decimals, 100)), decimals);
 }
 
-function tokenHoldings(
+function tokenLots(
   token: TokenDto,
   pools: Map<string, Lot[]>,
   truncated: ReadonlySet<NetworkId>,
-): TokenHoldingsDto {
+): TokenLotsDto {
   const base = {
     network: token.network,
     tokenAddress: token.tokenAddress,
@@ -35,7 +35,7 @@ function tokenHoldings(
   const squared = squareWithBalance(open, balanceUnits(token.tokenBalance, decimals));
   const lots = squared.lots.map(lot => mapToLotDto(lot, decimals, token.tokenPrice));
   if (squared.unknownAmount > 0n) {
-    lots.push(mapToUnknownLotDto(squared.unknownAmount, decimals, token.tokenPrice));
+    lots.push(mapToLotDto({ amount: squared.unknownAmount }, decimals, token.tokenPrice));
   }
   return { ...base, historyTooLong: false, lots };
 }
@@ -45,11 +45,11 @@ function tokenHoldings(
  * blocklist), replayed from transfer history on each request and squared
  * with today's balance. Nothing is stored (ADR-0007).
  */
-export async function getHoldings(
+export async function getLots(
   walletAddress: string,
   balances: BalanceSource,
   transfers: TransferSource,
-): Promise<HoldingsDto> {
+): Promise<LotsDto> {
   const portfolio = await getPortfolio(walletAddress, balances);
   const history = await transfers.listTransfers(
     walletAddress,
@@ -57,5 +57,5 @@ export async function getHoldings(
   );
   const pools = replayLots(history.transfers);
   const truncated = new Set(history.truncatedNetworks);
-  return { tokens: portfolio.tokens.map(token => tokenHoldings(token, pools, truncated)) };
+  return { tokens: portfolio.tokens.map(token => tokenLots(token, pools, truncated)) };
 }

@@ -3,12 +3,11 @@ import type { TokenMetadataDto } from "./TokenMetadataDto";
 
 /**
  * How a Lot's units arrived (ADR-0007):
- * - `swap`: in a transaction that also sent something from the Address (a trade)
- * - `transfer`: a plain arrival, dated on arrival
+ * - `transfer`: an arrival, dated on arrival
  * - `bridge`: carried from another Network, keeping its original purchase date
  * - `unknown`: units the transfer history does not explain; no date
  */
-export type LotOrigin = "swap" | "transfer" | "bridge" | "unknown";
+export type LotOrigin = "transfer" | "bridge" | "unknown";
 
 export interface LotDto {
   /** ISO 8601 UTC instant of purchase; null when the date is unknown. */
@@ -18,11 +17,9 @@ export interface LotDto {
   /** Today's USD value of the Lot. */
   value: number;
   origin: LotOrigin;
-  /** Transaction that brought the units in; null when unknown. */
-  txHash: string | null;
 }
 
-export interface TokenHoldingsDto {
+export interface TokenLotsDto {
   network: NetworkId;
   tokenAddress: string | null;
   tokenMetadata: TokenMetadataDto;
@@ -33,6 +30,6 @@ export interface TokenHoldingsDto {
   lots: LotDto[];
 }
 
-export interface HoldingsDto {
-  tokens: TokenHoldingsDto[];
+export interface LotsDto {
+  tokens: TokenLotsDto[];
 }

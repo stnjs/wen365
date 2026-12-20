@@ -3,7 +3,10 @@ import { makeAlchemyToken } from "../../factories/alchemy";
 import { WALLET, makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTransfers";
 
 // Intent: the approved tracker contract, AC-6 — GET /api/holdings/:address is
-// bound to the Session and answers per Token of the live Portfolio.
+// bound to the Session and answers per Token of the live Portfolio. The 401
+// without a Session runs through the booted server in test/nuxt/api/holdings.test.ts;
+// the cases here need a Session and Alchemy answers, which a booted server
+// cannot be given.
 //
 // The unit project has no Nitro, so its auto-imports are stubbed where they
 // stand for outside boundaries: the sealed Session cookie
@@ -21,28 +24,27 @@ vi.stubGlobal("createError", createErrorStub);
 vi.stubGlobal("defineEventHandler", (handler: unknown) => handler);
 vi.stubGlobal("getRouterParams", (event: { context: { params: unknown } }) => event.context.params);
 vi.stubGlobal("useRuntimeConfig", () => ({ alchemyApiKey: "key", dataProvider: "alchemy" }));
-vi.stubGlobal("requireUserSession", async (event: { context: { session?: unknown } }) => {
-  if (!event.context.session)
-    throw createErrorStub({ statusCode: 401, statusMessage: "Unauthorized" });
-  return event.context.session;
-});
+vi.stubGlobal(
+  "requireUserSession",
+  async (event: { context: { session: unknown } }) => event.context.session,
+);
 const mockFetch = vi.fn();
 vi.stubGlobal("$fetch", mockFetch);
 
 const { default: handler } =
   (await import("../../../server/api/holdings/[walletAddress].get")) as unknown as {
-    default: (event: unknown) => Promise<HoldingsDto>;
+    default: (event: unknown) => Promise<LotsDto>;
   };
 
 const PORTFOLIO_URL = "https://api.g.alchemy.com/data/v1/key/assets/tokens/by-address";
 const ETH_PRICE = [{ currency: "usd", value: "2000", lastUpdatedAt: "2026-12-20T00:00:00Z" }];
 
-function request(address: string, sessionAddress: string | null) {
+function request(address: string, sessionAddress: string) {
   return handler({
     path: `/api/holdings/${address}`,
     context: {
       params: { walletAddress: address },
-      session: sessionAddress ? { user: { address: sessionAddress } } : undefined,
+      session: { user: { address: sessionAddress } },
     },
   });
 }
@@ -99,13 +101,6 @@ describe("GET /api/holdings/:address", () => {
     vi.useRealTimers();
   });
 
-  it("answers 401 without a Session", async () => {
-    const err = (await request(WALLET, null).catch(e => e)) as HttpError;
-
-    expect(err.statusCode).toBe(401);
-    expect(mockFetch).not.toHaveBeenCalled();
-  });
-
   it("answers 403 when the Session's Address differs from the path", async () => {
     const err = (await request(WALLET, "0x00000000000000000000000000000000000000bb").catch(
       e => e,
@@ -130,10 +125,10 @@ describe("GET /api/holdings/:address", () => {
         : transfersPage([]),
     );
 
-    const holdings = await settle(request(WALLET, WALLET.toUpperCase().replace("0X", "0x")));
+    const lots = await settle(request(WALLET, WALLET.toUpperCase().replace("0X", "0x")));
 
     expect(
-      holdings.tokens.map(t => [
+      lots.tokens.map(t => [
         t.network,
         t.historyTooLong,
         t.lots.map(l => [l.acquiredAt, l.amount, l.origin]),
@@ -151,9 +146,9 @@ describe("GET /api/holdings/:address", () => {
         : transfersPage([]),
     );
 
-    const holdings = await settle(request(WALLET, WALLET));
+    const lots = await settle(request(WALLET, WALLET));
 
-    expect(holdings.tokens.find(t => t.network === "base-mainnet")).toMatchObject({
+    expect(lots.tokens.find(t => t.network === "base-mainnet")).toMatchObject({
       historyTooLong: true,
       lots: [],
     });

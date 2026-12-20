@@ -20,7 +20,6 @@ function transfer(
     tokenAddress: null,
     symbol: "ETH",
     decimals: 18,
-    txHash: `0xhash${seq}`,
     ...overrides,
   };
 }
@@ -33,7 +32,7 @@ const summary = (lots: Lot[] | undefined) =>
   (lots ?? []).map(l => [l.acquiredAt, l.amount, l.origin]);
 
 describe("replayLots", () => {
-  it("takes a send from the oldest Lot and keeps the remainder's purchase date", () => {
+  it("keeps the purchase date of what a send leaves in the oldest Lot", () => {
     const lots = replayLots([
       arrive(10n, "2024-01-01T00:00:00Z"),
       arrive(5n, "2024-03-01T00:00:00Z"),
@@ -46,7 +45,7 @@ describe("replayLots", () => {
     ]);
   });
 
-  it("closes the oldest Lot and splits the next one when a send spans both", () => {
+  it("splits the next Lot when a send takes more than the oldest one holds", () => {
     const lots = replayLots([
       arrive(10n, "2024-01-01T00:00:00Z"),
       arrive(5n, "2024-03-01T00:00:00Z"),
@@ -86,24 +85,6 @@ describe("replayLots", () => {
     expect(summary(lots.get(ETH_POOL))).toEqual([
       ["2024-01-01T00:00:00Z", 6n, "transfer"],
       ["2024-03-01T00:00:00Z", 5n, "transfer"],
-    ]);
-  });
-
-  it("labels an arrival as a swap when the same transaction sends from the Address", () => {
-    const usdc = {
-      tokenAddress: "0x00000000000000000000000000000000000000c1",
-      symbol: "USDC",
-      decimals: 6,
-    };
-
-    const lots = replayLots([
-      arrive(ETH, "2024-01-01T00:00:00Z"),
-      send(ETH, "2024-02-01T00:00:00Z", { txHash: "0xswap" }),
-      arrive(3000_000000n, "2024-02-01T00:00:00Z", { ...usdc, txHash: "0xswap" }),
-    ]);
-
-    expect(summary(lots.get(poolKey("eth-mainnet", usdc.tokenAddress)))).toEqual([
-      ["2024-02-01T00:00:00Z", 3000_000000n, "swap"],
     ]);
   });
 });
@@ -156,7 +137,7 @@ describe("replayLots across Networks", () => {
     ]);
   });
 
-  it("carries the newest Lots of a send and takes a 1% shortfall off the oldest", () => {
+  it("takes a carry's 1% shortfall off the oldest sent Lot", () => {
     const lots = replayLots([
       arrive(ETH, "2024-01-01T00:00:00Z"),
       arrive(ETH, "2024-02-01T00:00:00Z"),
@@ -200,8 +181,8 @@ describe("replayLots across Networks", () => {
 
 describe("squareWithBalance", () => {
   const lots = (): Lot[] => [
-    { acquiredAt: "2024-01-01T00:00:00Z", amount: 6n * ETH, origin: "transfer", txHash: "0xa" },
-    { acquiredAt: "2024-03-01T00:00:00Z", amount: 5n * ETH, origin: "transfer", txHash: "0xb" },
+    { acquiredAt: "2024-01-01T00:00:00Z", amount: 6n * ETH, origin: "transfer" },
+    { acquiredAt: "2024-03-01T00:00:00Z", amount: 5n * ETH, origin: "transfer" },
   ];
 
   it("leaves the Lots alone when they match the balance", () => {
@@ -233,7 +214,6 @@ describe("squareWithBalance", () => {
       acquiredAt: "2024-01-01T00:00:00Z",
       amount: 999_999_999n * 10n ** 9n,
       origin: "transfer",
-      txHash: "0xa",
     },
   ];
 
@@ -247,5 +227,23 @@ describe("squareWithBalance", () => {
     const squared = squareWithBalance(nearlyOneEth(), ETH);
 
     expect(squared.unknownAmount).toBe(10n ** 9n);
+  });
+
+  // The same threshold from the other side: Lots holding 1e9 wei more than a
+  // 1 ETH balance.
+  const overOneEth = (extra: bigint): Lot[] => [
+    { acquiredAt: "2024-01-01T00:00:00Z", amount: ETH + extra, origin: "transfer" },
+  ];
+
+  it("keeps a surplus just under one part in a billion of the balance", () => {
+    const squared = squareWithBalance(overOneEth(10n ** 9n - 1n), ETH);
+
+    expect(squared.lots[0]?.amount).toBe(ETH + 10n ** 9n - 1n);
+  });
+
+  it("takes a surplus of one part in a billion of the balance off the oldest Lot", () => {
+    const squared = squareWithBalance(overOneEth(10n ** 9n), ETH);
+
+    expect(squared.lots[0]?.amount).toBe(ETH);
   });
 });

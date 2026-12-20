@@ -134,7 +134,6 @@ function toTransfer(
     amount,
     direction,
     timestamp: raw.metadata.blockTimestamp,
-    txHash: raw.hash,
   };
 }
 

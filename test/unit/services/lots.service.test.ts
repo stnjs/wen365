@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getHoldings } from "@server/services/holdings.service";
+import { getLots } from "@server/services/lots.service";
 import {
   createInMemoryBalanceSource,
   createInMemoryTransferSource,
@@ -36,12 +36,11 @@ const transfer = (
     tokenAddress: null,
     symbol: "ETH",
     decimals: 18,
-    txHash: `0x${seq}`,
     ...overrides,
   };
 };
 
-describe("getHoldings", () => {
+describe("getLots", () => {
   it("values each Lot of a Portfolio Token at today's price, oldest first", async () => {
     const balances = createInMemoryBalanceSource([token()]);
     const transfers = createInMemoryTransferSource([
@@ -49,28 +48,26 @@ describe("getHoldings", () => {
       transfer({ direction: "in", amount: ETH / 4n, timestamp: "2024-03-01T00:00:00Z" }),
     ]);
 
-    const holdings = await getHoldings(WALLET, balances, transfers);
+    const lots = await getLots(WALLET, balances, transfers);
 
-    expect(holdings.tokens).toHaveLength(1);
-    expect(holdings.tokens[0]).toMatchObject({
+    expect(lots.tokens).toHaveLength(1);
+    expect(lots.tokens[0]).toMatchObject({
       network: "eth-mainnet",
       tokenAddress: null,
       historyTooLong: false,
     });
-    expect(holdings.tokens[0]?.lots).toEqual([
+    expect(lots.tokens[0]?.lots).toEqual([
       {
         acquiredAt: "2024-01-01T00:00:00Z",
         amount: 0.5,
         value: 1000,
         origin: "transfer",
-        txHash: expect.any(String),
       },
       {
         acquiredAt: "2024-03-01T00:00:00Z",
         amount: 0.25,
         value: 500,
         origin: "transfer",
-        txHash: expect.any(String),
       },
     ]);
   });
@@ -81,18 +78,17 @@ describe("getHoldings", () => {
       transfer({ direction: "in", amount: ETH / 2n, timestamp: "2024-01-01T00:00:00Z" }),
     ]);
 
-    const holdings = await getHoldings(WALLET, balances, transfers);
+    const lots = await getLots(WALLET, balances, transfers);
 
-    expect(holdings.tokens[0]?.lots.at(-1)).toEqual({
+    expect(lots.tokens[0]?.lots.at(-1)).toEqual({
       acquiredAt: null,
       amount: 0.25,
       value: 500,
       origin: "unknown",
-      txHash: null,
     });
   });
 
-  it("gives no Lots and marks history too long for a Token on a truncated Network", async () => {
+  it("marks a Token on a truncated Network as history too long, with no Lots", async () => {
     const balances = createInMemoryBalanceSource([token(), token({ network: "base-mainnet" })]);
     const transfers = createInMemoryTransferSource(
       [
@@ -106,24 +102,19 @@ describe("getHoldings", () => {
       ["base-mainnet"],
     );
 
-    const holdings = await getHoldings(WALLET, balances, transfers);
+    const lots = await getLots(WALLET, balances, transfers);
 
-    const base = holdings.tokens.find(t => t.network === "base-mainnet");
+    const base = lots.tokens.find(t => t.network === "base-mainnet");
     expect(base).toMatchObject({ historyTooLong: true, lots: [] });
   });
 
-  it("leaves out Tokens below the dust floor and on the blocklist", async () => {
+  it("leaves out a Token below the dust floor", async () => {
     const balances = createInMemoryBalanceSource([
       token(),
       token({
         tokenAddress: SPAM,
         tokenMetadata: { symbol: "DUST", decimals: 18, name: "Dust", logo: null },
         tokenValue: 0.1,
-      }),
-      token({
-        network: "matic-mainnet",
-        tokenAddress: "0x0b91b07beb67333225a5ba0259d55aee10e3a578",
-        tokenValue: 50,
       }),
     ]);
     const transfers = createInMemoryTransferSource([
@@ -135,18 +126,33 @@ describe("getHoldings", () => {
       }),
     ]);
 
-    const holdings = await getHoldings(WALLET, balances, transfers);
+    const lots = await getLots(WALLET, balances, transfers);
 
-    expect(holdings.tokens.map(t => [t.network, t.tokenAddress])).toEqual([["eth-mainnet", null]]);
+    expect(lots.tokens.map(t => [t.network, t.tokenAddress])).toEqual([["eth-mainnet", null]]);
+  });
+
+  it("leaves out a Token on the blocklist", async () => {
+    const balances = createInMemoryBalanceSource([
+      token(),
+      token({
+        network: "matic-mainnet",
+        tokenAddress: "0x0b91b07beb67333225a5ba0259d55aee10e3a578",
+        tokenValue: 50,
+      }),
+    ]);
+
+    const lots = await getLots(WALLET, balances, createInMemoryTransferSource([]));
+
+    expect(lots.tokens.map(t => [t.network, t.tokenAddress])).toEqual([["eth-mainnet", null]]);
   });
 
   it("gives an empty answer for an empty Portfolio", async () => {
-    const holdings = await getHoldings(
+    const lots = await getLots(
       WALLET,
       createInMemoryBalanceSource([]),
       createInMemoryTransferSource([]),
     );
 
-    expect(holdings).toEqual({ tokens: [] });
+    expect(lots).toEqual({ tokens: [] });
   });
 });

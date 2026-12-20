@@ -44,7 +44,7 @@ describe("alchemy transfer source", () => {
     vi.useRealTimers();
   });
 
-  it("asks for arrivals and sends of the Address with the Portfolio's ERC-20s on that Network", async () => {
+  it("asks each direction of the Address's transfers for the Portfolio's ERC-20s on that Network", async () => {
     answer({});
     const source = createAlchemyTransferSource("key", ["base-mainnet"]);
 
@@ -86,13 +86,12 @@ describe("alchemy transfer source", () => {
     expect(params).not.toHaveProperty("contractAddresses");
   });
 
-  it("maps arrivals and sends to exact raw amounts with lowercase Token Addresses", async () => {
+  it("maps each transfer to its exact raw amount with a lowercase Token Address", async () => {
     answer({
       in: [
         transfersPage([
           makeAlchemyTransfer({
             uniqueId: "0x02:log:3",
-            hash: "0x02",
             asset: "USDC",
             category: "erc20",
             rawContract: {
@@ -128,7 +127,6 @@ describe("alchemy transfer source", () => {
           amount: 10_000_000_001n,
           direction: "in",
           timestamp: "2024-01-01T00:00:00.000Z",
-          txHash: "0x02",
         },
         {
           id: "out:0x01:external",
@@ -139,7 +137,6 @@ describe("alchemy transfer source", () => {
           amount: 1_000_000_000_000_000_000n,
           direction: "out",
           timestamp: "2024-01-01T00:00:00.000Z",
-          txHash: "0x01",
         },
       ],
     });
@@ -167,23 +164,32 @@ describe("alchemy transfer source", () => {
     expect(history.transfers).toEqual([]);
   });
 
-  it("marks a Network too long when a list needs more than 10 pages and keeps the other Networks", async () => {
+  /** Base answers every page with "more"; Arbitrum has one page of one arrival. */
+  async function readWithBaseTooLong() {
     mockFetch.mockImplementation(async (url: string, options: { body: { params: Params[] } }) => {
       if (url.startsWith("https://base-mainnet"))
         return transfersPage([makeAlchemyTransfer()], "more");
       return transfersPage(options.body.params[0]?.toAddress ? [makeAlchemyTransfer()] : []);
     });
-
-    const history = await settle(
+    return settle(
       createAlchemyTransferSource("key", ["base-mainnet", "arb-mainnet"]).listTransfers(WALLET, []),
     );
+  }
+
+  it("marks a Network too long when a list needs more than 10 pages", async () => {
+    const history = await readWithBaseTooLong();
 
     expect(history.truncatedNetworks).toEqual(["base-mainnet"]);
-    expect(history.transfers.map(t => t.network)).toEqual(["arb-mainnet"]);
     const baseCalls = mockFetch.mock.calls.filter(c =>
       String(c[0]).startsWith("https://base-mainnet"),
     );
     expect(baseCalls).toHaveLength(20);
+  });
+
+  it("keeps the other Networks' transfers when one Network is too long", async () => {
+    const history = await readWithBaseTooLong();
+
+    expect(history.transfers.map(t => t.network)).toEqual(["arb-mainnet"]);
   });
 
   it("reads a list of exactly 10 pages in full", async () => {
@@ -205,7 +211,7 @@ describe("alchemy transfer source", () => {
     expect(history.transfers).toHaveLength(10);
   });
 
-  it("retries a transient failure and then succeeds", async () => {
+  it("succeeds after retrying a transient failure", async () => {
     mockFetch.mockRejectedValueOnce(new Error("socket hang up"));
     mockFetch.mockResolvedValue(transfersPage([makeAlchemyTransfer()]));
 
@@ -213,6 +219,8 @@ describe("alchemy transfer source", () => {
       createAlchemyTransferSource("key", ["base-mainnet"]).listTransfers(WALLET, []),
     );
 
+    // One call per direction, plus the retry of the call that failed.
+    expect(mockFetch).toHaveBeenCalledTimes(3);
     expect(history.transfers.length).toBeGreaterThan(0);
   });
 

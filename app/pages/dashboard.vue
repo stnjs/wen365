@@ -82,11 +82,11 @@
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <HoldingPeriodCard
                 class="lg:col-span-2"
-                :holdings="holdings"
-                :is-loading="holdingsLoading"
-                :is-error="holdingsError !== null"
-                :is-unauthorized="holdingsStatus === 401"
-                @retry="refetchHoldings()"
+                :lots="lots"
+                :is-loading="lotsLoading"
+                :is-error="lotsError !== null"
+                :is-unauthorized="lotsUnauthorized"
+                @retry="refetchLots()"
               />
 
               <!-- Asset Allocation Card -->
@@ -122,8 +122,8 @@ import AssetsTable from "~/components/portfolio/AssetsTable/AssetsTable.vue";
 import AssetAllocationChart from "~/components/AssetAllocationChart.vue";
 import PortfolioChart from "~/components/portfolio/PortfolioChart.vue";
 import NetWorthCard from "~/components/portfolio/NetWorthCard.vue";
-import HoldingPeriodCard from "~/components/holdings/HoldingPeriodCard.vue";
-import { useHoldings } from "~/composables/queries/useHoldings";
+import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
+import { useLots } from "~/composables/queries/useLots";
 
 const accountData = useAppKitAccount();
 const address = computed<string | undefined>(() => accountData.value?.address);
@@ -139,15 +139,12 @@ const {
 } = usePortfolio(address, { demo: showDemo });
 
 const {
-  data: holdings,
-  isLoading: holdingsLoading,
-  error: holdingsError,
-  refetch: refetchHoldings,
-} = useHoldings(address, { demo: showDemo });
-
-const holdingsStatus = computed<number | undefined>(
-  () => (holdingsError.value as { statusCode?: number } | null)?.statusCode,
-);
+  data: lots,
+  isLoading: lotsLoading,
+  error: lotsError,
+  isUnauthorized: lotsUnauthorized,
+  refetch: refetchLots,
+} = useLots(address, { demo: showDemo });
 
 const lastUpdated = computed<string>(() => {
   if (!dataUpdatedAt.value) return "";

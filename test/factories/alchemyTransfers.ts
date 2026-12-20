@@ -12,7 +12,6 @@ export const makeAlchemyTransfer = (
   overrides: Partial<AlchemyAssetTransfer> = {},
 ): AlchemyAssetTransfer => ({
   uniqueId: "0x01:external",
-  hash: "0x01",
   from: OTHER,
   to: WALLET,
   asset: "ETH",

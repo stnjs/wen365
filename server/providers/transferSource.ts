@@ -18,7 +18,6 @@ export interface Transfer {
   direction: "in" | "out";
   /** ISO 8601 UTC instant of the block. */
   timestamp: string;
-  txHash: string;
 }
 
 export interface TokenRef {

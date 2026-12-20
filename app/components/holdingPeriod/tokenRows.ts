@@ -6,12 +6,17 @@ export interface LotRow {
   countdown: LotCountdown | null;
 }
 
-/** 0: a Lot still counting down; 1: every dated Lot long-term; 2: no dated Lot. */
-export type RowGroup = 0 | 1 | 2;
+/**
+ * `upcoming`: a Lot still counting down; `long-term`: every dated Lot is
+ * long-term; `undated`: no Lot has a known purchase date.
+ */
+export type RowGroup = "upcoming" | "long-term" | "undated";
 
-export interface HoldingRow {
+const GROUP_ORDER: Record<RowGroup, number> = { upcoming: 0, "long-term": 1, undated: 2 };
+
+export interface TokenRow {
   key: string;
-  token: TokenHoldingsDto;
+  token: TokenLotsDto;
   lots: LotRow[];
   group: RowGroup;
   /** The soonest Long-term date still ahead, with its days left. */
@@ -24,19 +29,16 @@ export interface HoldingRow {
  * Lots are all long-term next; Tokens with no dated Lot last. Ties go to the
  * larger value.
  */
-export function buildHoldingRows(
-  tokens: TokenHoldingsDto[],
-  now: Date,
-  timeZone?: string,
-): HoldingRow[] {
-  const rows = tokens.map((token): HoldingRow => {
+export function buildTokenRows(tokens: TokenLotsDto[], now: Date, timeZone?: string): TokenRow[] {
+  const rows = tokens.map((token): TokenRow => {
     const lots = token.lots.map(lot => ({
       lot,
       countdown: lot.acquiredAt ? lotCountdown(lot.acquiredAt, now, timeZone) : null,
     }));
     const dated = lots.flatMap(l => (l.countdown ? [l.countdown] : []));
     const pending = dated.filter(c => !c.isLongTerm).sort((a, b) => a.daysLeft - b.daysLeft);
-    const group: RowGroup = pending.length > 0 ? 0 : dated.length > 0 ? 1 : 2;
+    const group: RowGroup =
+      pending.length > 0 ? "upcoming" : dated.length > 0 ? "long-term" : "undated";
     return {
       key: `${token.network}:${token.tokenAddress ?? "native"}`,
       token,
@@ -49,7 +51,7 @@ export function buildHoldingRows(
 
   return rows.sort(
     (a, b) =>
-      a.group - b.group ||
+      GROUP_ORDER[a.group] - GROUP_ORDER[b.group] ||
       (a.next && b.next ? a.next.daysLeft - b.next.daysLeft : 0) ||
       b.totalValue - a.totalValue,
   );
@@ -68,7 +70,6 @@ export function formatCalendarDate(date: string): string {
 }
 
 export const ORIGIN_LABEL: Record<LotOrigin, string> = {
-  swap: "Bought or swapped",
   transfer: "Arrived by transfer",
   bridge: "Carried across Networks",
   unknown: "Not in the transfer history",

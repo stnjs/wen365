@@ -6,7 +6,6 @@ import { z } from "zod";
 
 const AlchemyAssetTransferSchema = z.object({
   uniqueId: z.string(),
-  hash: z.string(),
   from: z.string(),
   to: z.string().nullable(),
   asset: z.string().nullable(),

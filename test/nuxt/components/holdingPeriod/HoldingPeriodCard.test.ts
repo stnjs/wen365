@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
-import HoldingPeriodCard from "~/components/holdings/HoldingPeriodCard.vue";
+import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
 
 // Intent: the approved tracker contract, AC-7 — one row per Token, soonest
 // upcoming Long-term date first, expanding into Lots; neutral "long-term"
@@ -9,6 +9,9 @@ import HoldingPeriodCard from "~/components/holdings/HoldingPeriodCard.vue";
 // Instants sit at 12:00 UTC so the calendar date is the same in every time
 // zone from UTC-11 to UTC+11, whatever zone the test runner uses.
 
+// Nuxt UI stubs keep the parts of each primitive's interface the card uses:
+// UAccordion's `items`, `value-key`, default (trigger) and `body` slots; UTable's
+// `data`, `columns` and `<column id>-cell` slots with `row.original`.
 const uiStubs = {
   UCard: { template: '<section><slot name="header" /><slot /></section>' },
   UIcon: { inheritAttrs: false, props: ["name"], template: "<i />" },
@@ -21,6 +24,35 @@ const uiStubs = {
     emits: ["click"],
     template: '<button type="button" @click="$emit(\'click\')"><slot /></button>',
   },
+  UAccordion: {
+    props: ["items", "valueKey"],
+    data: () => ({ open: [] as string[] }),
+    methods: {
+      toggle(this: { open: string[] }, value: string) {
+        this.open = this.open.includes(value)
+          ? this.open.filter(v => v !== value)
+          : [...this.open, value];
+      },
+    },
+    template: `<div>
+      <div v-for="item in items" :key="item[valueKey]">
+        <button type="button" :aria-expanded="open.includes(item[valueKey])" @click="toggle(item[valueKey])">
+          <slot :item="item" />
+        </button>
+        <div v-if="open.includes(item[valueKey])"><slot name="body" :item="item" /></div>
+      </div>
+    </div>`,
+  },
+  UTable: {
+    props: ["data", "columns"],
+    template: `<table><tbody>
+      <tr v-for="(original, i) in data" :key="i">
+        <td v-for="column in columns" :key="column.id">
+          <slot :name="column.id + '-cell'" :row="{ original }" />
+        </td>
+      </tr>
+    </tbody></table>`,
+  },
 };
 
 const meta = (symbol: string) => ({ symbol, name: symbol, decimals: 18, logo: null });
@@ -29,18 +61,12 @@ const lot = (
   amount: number,
   value: number,
   origin: LotOrigin = "transfer",
-): LotDto => ({
-  acquiredAt,
-  amount,
-  value,
-  origin,
-  txHash: null,
-});
+): LotDto => ({ acquiredAt, amount, value, origin });
 const token = (
   symbol: string,
   lots: LotDto[],
-  overrides: Partial<TokenHoldingsDto> = {},
-): TokenHoldingsDto => ({
+  overrides: Partial<TokenLotsDto> = {},
+): TokenLotsDto => ({
   network: "eth-mainnet",
   tokenAddress: `0x${symbol.toLowerCase().padStart(40, "0")}`,
   tokenMetadata: meta(symbol),
@@ -50,14 +76,14 @@ const token = (
   ...overrides,
 });
 
-const HOLDINGS: HoldingsDto = {
+const LOTS: LotsDto = {
   tokens: [
-    token("POL", [lot("2024-05-01T12:00:00Z", 10, 8, "swap")]),
+    token("POL", [lot("2024-05-01T12:00:00Z", 10, 8)]),
     token("ARB", [], { historyTooLong: true }),
     token("UNK", [lot(null, 3, 10, "unknown")]),
-    token("LINK", [lot("2026-01-01T12:00:00Z", 5, 70, "swap")]),
+    token("LINK", [lot("2026-01-01T12:00:00Z", 5, 70)]),
     token("ETH", [
-      lot("2024-01-10T12:00:00Z", 1, 3000, "swap"),
+      lot("2024-01-10T12:00:00Z", 1, 3000),
       lot("2025-12-24T12:00:00Z", 0.5, 1500, "bridge"),
     ]),
   ],
@@ -67,14 +93,18 @@ async function mountCard(props: Record<string, unknown>) {
   return mountSuspended(HoldingPeriodCard, { props, global: { stubs: uiStubs } });
 }
 
-const rowButtons = (wrapper: Awaited<ReturnType<typeof mountCard>>) =>
-  wrapper.findAll("li > button");
+type Card = Awaited<ReturnType<typeof mountCard>>;
 
-function rowButton(wrapper: Awaited<ReturnType<typeof mountCard>>, index: number) {
-  const button = rowButtons(wrapper)[index];
-  if (!button) throw new Error(`No row ${index}`);
-  return button;
+const rowTriggers = (wrapper: Card) => wrapper.findAll("button[aria-expanded]");
+
+function rowTrigger(wrapper: Card, index: number) {
+  const trigger = rowTriggers(wrapper)[index];
+  if (!trigger) throw new Error(`No row ${index}`);
+  return trigger;
 }
+
+const lotCells = (wrapper: Card) =>
+  wrapper.findAll("tbody tr").map(r => r.findAll("td").map(td => td.text()));
 
 describe("HoldingPeriodCard", () => {
   beforeEach(() => {
@@ -85,16 +115,16 @@ describe("HoldingPeriodCard", () => {
     vi.useRealTimers();
   });
 
-  it("orders Tokens by the soonest upcoming Long-term date, then all long-term, then undated", async () => {
-    const wrapper = await mountCard({ holdings: HOLDINGS });
+  it("orders Tokens by soonest upcoming Long-term date, all long-term next, undated last", async () => {
+    const wrapper = await mountCard({ lots: LOTS });
 
     const symbols = wrapper.findAll("[data-testid='row-symbol']").map(s => s.text());
 
     expect(symbols).toEqual(["ETH", "LINK", "POL", "UNK", "ARB"]);
   });
 
-  it("sums up each row with its next Long-term date and days left", async () => {
-    const wrapper = await mountCard({ holdings: HOLDINGS });
+  it("sums up each row with its next Long-term date with days left", async () => {
+    const wrapper = await mountCard({ lots: LOTS });
 
     const summaries = wrapper.findAll("[data-testid='row-summary']").map(s => s.text());
 
@@ -107,16 +137,19 @@ describe("HoldingPeriodCard", () => {
     ]);
   });
 
-  it("expands a row into its Lots with purchase date, amount, value, Long-term date and days left", async () => {
-    const wrapper = await mountCard({ holdings: HOLDINGS });
+  it("expands a row into a table of its Lots with their countdowns", async () => {
+    const wrapper = await mountCard({ lots: LOTS });
 
-    await rowButton(wrapper, 0).trigger("click");
+    await rowTrigger(wrapper, 0).trigger("click");
 
-    const cells = wrapper
-      .findAll("[data-testid='lot-row']")
-      .map(r => r.findAll("td").map(td => td.text()));
-    expect(cells).toEqual([
-      ["10 Jan 2024Bought or swapped", "1.0000$3,000.00", "$3,000.00", "11 Jan 2025", "Long-term"],
+    expect(lotCells(wrapper)).toEqual([
+      [
+        "10 Jan 2024Arrived by transfer",
+        "1.0000$3,000.00",
+        "$3,000.00",
+        "11 Jan 2025",
+        "Long-term",
+      ],
       [
         "24 Dec 2025Carried across Networks",
         "0.500000$1,500.00",
@@ -125,36 +158,32 @@ describe("HoldingPeriodCard", () => {
         "5 days",
       ],
     ]);
-    expect(rowButton(wrapper, 0).attributes("aria-expanded")).toBe("true");
   });
 
   it("shows a Lot without a known purchase date as date unknown with no countdown", async () => {
-    const wrapper = await mountCard({ holdings: HOLDINGS });
+    const wrapper = await mountCard({ lots: LOTS });
 
-    await rowButton(wrapper, 3).trigger("click");
+    await rowTrigger(wrapper, 3).trigger("click");
 
-    const cells = wrapper
-      .findAll("[data-testid='lot-row']")
-      .map(r => r.findAll("td").map(td => td.text()));
-    expect(cells).toEqual([
+    expect(lotCells(wrapper)).toEqual([
       ["Date unknownNot in the transfer history", "3.0000$10.00", "$10.00", "—", "—"],
     ]);
   });
 
   it("explains a Token whose history is too long instead of listing Lots", async () => {
-    const wrapper = await mountCard({ holdings: HOLDINGS });
+    const wrapper = await mountCard({ lots: LOTS });
 
-    await rowButton(wrapper, 4).trigger("click");
+    await rowTrigger(wrapper, 4).trigger("click");
 
     expect(wrapper.text()).toContain(
       "History too long: this Network has too many transfers to date these Lots.",
     );
-    expect(wrapper.findAll("[data-testid='lot-row']")).toHaveLength(0);
+    expect(wrapper.findAll("tbody tr")).toHaveLength(0);
   });
 
-  it("says long-term and never tax-free", async () => {
-    const wrapper = await mountCard({ holdings: HOLDINGS });
-    for (const button of rowButtons(wrapper)) await button.trigger("click");
+  it("says long-term, never tax-free", async () => {
+    const wrapper = await mountCard({ lots: LOTS });
+    for (const trigger of rowTriggers(wrapper)) await trigger.trigger("click");
 
     expect(wrapper.text()).toContain("Long-term");
     expect(wrapper.text().toLowerCase()).not.toContain("tax-free");
@@ -166,12 +195,17 @@ describe("HoldingPeriodCard", () => {
     expect(wrapper.findAll("[data-testid='skeleton']").length).toBeGreaterThan(0);
   });
 
-  it("offers a retry after a failed load", async () => {
+  it("says the Lots could not be loaded after a failed load", async () => {
+    const wrapper = await mountCard({ isError: true });
+
+    expect(wrapper.text()).toContain("Your Lots could not be loaded.");
+  });
+
+  it("asks for a retry when its retry button is pressed", async () => {
     const wrapper = await mountCard({ isError: true });
 
     await wrapper.get("button").trigger("click");
 
-    expect(wrapper.text()).toContain("Your Lots could not be loaded.");
     expect(wrapper.emitted("retry")).toHaveLength(1);
   });
 
@@ -184,7 +218,7 @@ describe("HoldingPeriodCard", () => {
   });
 
   it("says there is nothing to track for an empty Portfolio", async () => {
-    const wrapper = await mountCard({ holdings: { tokens: [] } });
+    const wrapper = await mountCard({ lots: { tokens: [] } });
 
     expect(wrapper.text()).toContain("No Tokens to track yet.");
   });

@@ -11,7 +11,6 @@ export interface Lot {
   amount: bigint;
   /** A replayed Lot always has a date; `unknown` belongs only to the squaring shortfall. */
   origin: Exclude<LotOrigin, "unknown">;
-  txHash: string;
 }
 
 /** Longest gap between a send and the arrival that carries its dates. */
@@ -24,15 +23,7 @@ export function poolKey(network: NetworkId, tokenAddress: string | null): string
 }
 
 const keyOf = (t: Transfer) => poolKey(t.network, t.tokenAddress);
-const timeOf = (t: { timestamp: string }) => Date.parse(t.timestamp);
-const txKey = (t: Transfer) => `${t.network}:${t.txHash}`;
-
-/** Transactions on a Network in which the Address both sent and received: trades. */
-function swapTransactions(transfers: Transfer[]): Set<string> {
-  const outs = new Set(transfers.filter(t => t.direction === "out").map(txKey));
-  const ins = new Set(transfers.filter(t => t.direction === "in").map(txKey));
-  return new Set([...outs].filter(k => ins.has(k)));
-}
+const timeOf = (t: Transfer) => Date.parse(t.timestamp);
 
 /** Both amounts at the larger of the two decimals, so they compare exactly. */
 function atCommonScale(
@@ -49,7 +40,8 @@ function rescale(amount: bigint, from: number, to: number): bigint {
   return to >= from ? amount * 10n ** BigInt(to - from) : amount / 10n ** BigInt(from - to);
 }
 
-function qualifies(send: Transfer, arrival: Transfer): boolean {
+/** Whether `arrival` looks like the units of `send` arriving over a bridge (AC-4's rule). */
+function isCarryOf(send: Transfer, arrival: Transfer): boolean {
   if (arrival.network === send.network) return false;
   if (!send.symbol || !arrival.symbol) return false;
   if (send.symbol.toUpperCase() !== arrival.symbol.toUpperCase()) return false;
@@ -67,16 +59,16 @@ function qualifies(send: Transfer, arrival: Transfer): boolean {
 /**
  * Pairs each send with the earliest arrival on another Network that looks like
  * the same units arriving over a bridge. Each send and arrival pairs at most
- * once; trades never pair. Returns arrival id → send id.
+ * once. Returns arrival id → send id.
  */
-function matchCarries(transfers: Transfer[], swaps: Set<string>): Map<string, string> {
+function matchCarries(transfers: Transfer[]): Map<string, string> {
   const byTime = [...transfers].sort((a, b) => timeOf(a) - timeOf(b) || a.id.localeCompare(b.id));
-  const arrivals = byTime.filter(t => t.direction === "in" && !swaps.has(txKey(t)));
+  const arrivals = byTime.filter(t => t.direction === "in");
   const matched = new Map<string, string>();
 
   for (const send of byTime) {
-    if (send.direction !== "out" || swaps.has(txKey(send))) continue;
-    const arrival = arrivals.find(a => !matched.has(a.id) && qualifies(send, a));
+    if (send.direction !== "out") continue;
+    const arrival = arrivals.find(a => !matched.has(a.id) && isCarryOf(send, a));
     if (arrival) matched.set(arrival.id, send.id);
   }
   return matched;
@@ -102,8 +94,8 @@ function takeOldest(pool: Lot[], amount: bigint): Lot[] {
 
 /** Keeps the pool ordered by purchase date, so FIFO sends the oldest units first. */
 function insertByDate(pool: Lot[], lot: Lot): void {
-  const at = timeOf({ timestamp: lot.acquiredAt });
-  const index = pool.findIndex(l => timeOf({ timestamp: l.acquiredAt }) > at);
+  const at = Date.parse(lot.acquiredAt);
+  const index = pool.findIndex(l => Date.parse(l.acquiredAt) > at);
   if (index === -1) pool.push(lot);
   else pool.splice(index, 0, lot);
 }
@@ -124,12 +116,7 @@ function carriedLots(sentLots: Lot[], sentDecimals: number, arrival: Transfer): 
     left -= part;
   }
   if (left > 0n) {
-    carried.push({
-      acquiredAt: arrival.timestamp,
-      amount: left,
-      origin: "transfer",
-      txHash: arrival.txHash,
-    });
+    carried.push({ acquiredAt: arrival.timestamp, amount: left, origin: "transfer" });
   }
   return carried;
 }
@@ -140,15 +127,17 @@ function carriedLots(sentLots: Lot[], sentDecimals: number, arrival: Transfer): 
  * send splits it. A send beyond every known arrival takes what there is.
  */
 export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
-  const swaps = swapTransactions(transfers);
-  const carries = matchCarries(transfers, swaps);
+  const carries = matchCarries(transfers);
   const carriedSends = new Set(carries.values());
 
   // At one instant, plain arrivals go before sends (a send cannot spend units
   // that arrive later), and carried arrivals after them (their send must run first).
-  const rank = (t: Transfer) => (t.direction === "out" ? 1 : carries.has(t.id) ? 2 : 0);
+  const sameInstantOrder = (t: Transfer) => (t.direction === "out" ? 1 : carries.has(t.id) ? 2 : 0);
   const ordered = [...transfers].sort(
-    (a, b) => timeOf(a) - timeOf(b) || rank(a) - rank(b) || a.id.localeCompare(b.id),
+    (a, b) =>
+      timeOf(a) - timeOf(b) ||
+      sameInstantOrder(a) - sameInstantOrder(b) ||
+      a.id.localeCompare(b.id),
   );
 
   const pools = new Map<string, Lot[]>();
@@ -168,16 +157,9 @@ export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
     }
     const sendId = carries.get(t.id);
     const sent = sendId ? sentLots.get(sendId) : undefined;
-    const lots = sent
+    const lots: Lot[] = sent
       ? carriedLots(sent.lots, sent.decimals, t)
-      : [
-          {
-            acquiredAt: t.timestamp,
-            amount: t.amount,
-            origin: swaps.has(txKey(t)) ? "swap" : "transfer",
-            txHash: t.txHash,
-          } satisfies Lot,
-        ];
+      : [{ acquiredAt: t.timestamp, amount: t.amount, origin: "transfer" }];
     lots.forEach(lot => insertByDate(pool, lot));
   }
   return pools;
