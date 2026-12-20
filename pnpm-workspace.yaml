@@ -13,3 +13,20 @@ overrides:
   # reown adapter's optional dep is ">=5.9.9" and resolves to the wagmi-3 line (8.x).
   # Keep it on the exact version wagmi@2 / @wagmi/vue@0.3 pin. Remove with the wagmi 3 migration.
   "@reown/appkit-adapter-wagmi>@wagmi/connectors": "6.2.0"
+  # @reown/appkit 1.8.24 pins semver 7.7.2. Remove with the Reown 2 migration.
+  "@reown/appkit>semver": "^7.8.6"
+  # viem, ethers and engine.io-client pin older ws 8 releases; ws 7 is left alone.
+  # Remove when all of them ask for ws 8.23 or later.
+  "ws@>=8.0.0 <8.23.0": "^8.23.1"
+  # @nuxt/ui 4.11.3 resolves @nuxt/schema 4.5.2. Remove when @nuxt/ui reaches 4.13.
+  "@nuxt/schema@<4.6.4": "4.6.4"
+  # The build tracer uses node-pre-gyp only to locate binaries, so tar 8 loads and never extracts.
+  # Remove when @mapbox/node-pre-gyp moves to tar 8 itself.
+  "@mapbox/node-pre-gyp>tar": "^8.0.2"
+  # typescript-eslint, editorconfig and readdir-glob still ask for minimatch 10.
+  # Remove when they all move to minimatch 11.
+  "minimatch@>=10.0.0 <11.0.10": "^11.0.19"
+  # js-beautify 2.0.3 asks for glob 13. Remove when js-beautify moves to glob 14.
+  "js-beautify>glob": "^14.0.9"
+  # fontless and the ESLint config inspector ask for esbuild 0.27. Remove when both move to 0.28.
+  "esbuild@>=0.27.3 <0.28.1": "^0.28.2"
