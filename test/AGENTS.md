@@ -52,13 +52,13 @@ The test for "is this an exception": _would changing the assertion break a real 
 
 **Concrete pattern per layer:**
 
-| Layer                                             | Mock                                                | Run for real                                                      |
-| ------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------- |
-| `server/utils`, `server/mappers`, `server/errors` | nothing                                             | the function under test                                           |
-| `server/services/`                                | in-memory repos and in-memory Data provider sources | `server/utils`, `server/mappers`, retry logic, the service itself |
-| `server/api/<route>.ts`                           | Alchemy / Supabase                                  | the full Nitro request pipeline via `setup()` + `$fetch()`        |
-| `app/composables/queries/*`                       | `$fetch` only                                       | TanStack Query, the composable, real `QueryClient`                |
-| `app/components/**/*.vue`                         | stub Nuxt UI primitives (third-party)               | component logic, real DOM                                         |
+| Layer                                             | Mock                                                | Run for real                                                                             |
+| ------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `server/utils`, `server/mappers`, `server/errors` | nothing                                             | the function under test                                                                  |
+| `server/services/`                                | in-memory repos and in-memory Data provider sources | `server/utils`, `server/mappers`, retry logic, the service itself                        |
+| `server/api/<route>.ts`                           | Alchemy / Supabase                                  | the full Nitro request pipeline via `setup()` + `$fetch()` (Session-bound cases: Tier 3) |
+| `app/composables/queries/*`                       | `$fetch` only                                       | TanStack Query, the composable, real `QueryClient`                                       |
+| `app/components/**/*.vue`                         | stub Nuxt UI primitives (third-party)               | component logic, real DOM                                                                |
 
 **Carve-out — child components in a parent test.** You may stub a child component inside a parent component's test **if and only if** the child has its own dedicated test. This avoids double-testing the child while keeping the parent test focused.
 
@@ -383,6 +383,7 @@ Before committing or merging any new or changed test, walk through these in orde
 - `test/nuxt/**/*.{test,spec}.ts` — Nuxt env (auto-imports, components, composables). Run via `pnpm test:nuxt`.
 - `test/factories/<domain>.ts` — domain-specific factories (when extracted; see §6).
 - `test/nuxt/api/**` — API route tests with `setup()` + `$fetch()` (Tier 3 area; should grow).
+- `test/unit/api/**` — handler tests for the cases a booted server cannot reach, a signed-in Session or Alchemy answers (see Tier 3).
 
 Both run via `pnpm test`. Always run `pnpm type-check` and `pnpm lint` before claiming work done (per [`../AGENTS.md`](../AGENTS.md)).
 

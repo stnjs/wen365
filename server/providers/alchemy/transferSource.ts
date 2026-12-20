@@ -11,7 +11,8 @@ export const MAX_TRANSFER_PAGES = 10;
 const PAGE_SIZE = "0x3e8";
 /**
  * Calls in flight at once. One call costs 120 compute units and the free plan
- * allows 300 a second, so two at a time stays under it.
+ * allows 300 a second; two at a time limits bursts but not the rate, so fast
+ * answers can still draw a 429, which fetchWithRetry retries with backoff.
  */
 const CONCURRENCY = 2;
 /** Alchemy lists internal (contract-sent) native transfers only on these Networks. */
