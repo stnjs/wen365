@@ -164,13 +164,19 @@ export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
   const timed: TimedTransfer[] = transfers.map(t => ({ ...t, at: Date.parse(t.timestamp) }));
   const carries = matchCarries(timed);
   const carriedSends = new Set(carries.values());
+  const instantPool = (t: TimedTransfer) => `${t.at}|${keyOf(t)}`;
+  const carriedInto = new Set(timed.filter(t => carries.has(t.id)).map(instantPool));
 
-  // At one instant the data gives no order, so arrivals go before sends and a
-  // send there spends the oldest units, leaving the later dates. The one
-  // exception: a carried arrival needs its own send's Lots, so that send runs
-  // first, then the carried arrivals, then every other send.
-  const sameInstantOrder = (t: Transfer) =>
-    t.direction === "in" ? (carries.has(t.id) ? 2 : 0) : carriedSends.has(t.id) ? 1 : 3;
+  // At one instant the data gives no order, so the order is chosen so that
+  // dates err late (ADR-0007): plain arrivals first, then other sends, which
+  // take the oldest units, then carried sends, which so carry newer ones, then
+  // carried arrivals. A send from a pool that a carried arrival reaches at that
+  // instant runs last, so it spends the carried, older Lot.
+  const sameInstantOrder = (t: TimedTransfer) => {
+    if (t.direction === "in") return carries.has(t.id) ? 3 : 0;
+    if (carriedInto.has(instantPool(t))) return 4;
+    return carriedSends.has(t.id) ? 2 : 1;
+  };
   const ordered = timed.sort(
     (a, b) => a.at - b.at || sameInstantOrder(a) - sameInstantOrder(b) || a.id.localeCompare(b.id),
   );
