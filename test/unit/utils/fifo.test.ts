@@ -165,6 +165,39 @@ describe("replayLots across Networks", () => {
     expect(summary(lots.get(BASE_POOL))).toEqual([["2024-05-01T00:00:00Z", ETH, "transfer"]]);
   });
 
+  // Bug: a send in the same block as a carried arrival spent the newer Lot
+  // first and left the carried Lot's older date behind.
+  it("lets a send in the same block as a carried arrival spend the carried, older Lot", () => {
+    const lots = replayLots([
+      arrive(ETH, "2024-01-01T00:00:00Z"),
+      bridged(ETH, "2024-03-01T00:00:00Z"),
+      send(ETH, "2024-06-01T11:59:00Z"),
+      bridged(ETH, "2024-06-01T12:00:00Z"),
+      send(ETH, "2024-06-01T12:00:00Z", { network: "base-mainnet" }),
+    ]);
+
+    expect(summary(lots.get(BASE_POOL))).toEqual([["2024-03-01T00:00:00Z", ETH, "transfer"]]);
+  });
+
+  // Bug: each sent Lot was rescaled on its own, so the fractions of a unit
+  // they left behind became a new Lot dated on arrival.
+  it("carries every unit when the arrival has fewer decimals than the send", () => {
+    const unit = 10n ** 18n;
+    const onEth = { symbol: "USDT", tokenAddress: "0x0000000000000000000000000000000000000001" };
+    const onBase = { symbol: "USDT", tokenAddress: "0x0000000000000000000000000000000000000002" };
+    const lots = replayLots([
+      arrive(unit + 500_000_000_000n, "2024-01-01T00:00:00Z", onEth),
+      arrive(2n * unit + 500_000_000_000n, "2024-02-01T00:00:00Z", onEth),
+      send(3n * unit + 1_000_000_000_000n, sent, onEth),
+      bridged(3_000_001n, "2024-06-01T13:00:00Z", { ...onBase, decimals: 6 }),
+    ]);
+
+    expect(summary(lots.get(poolKey("base-mainnet", onBase.tokenAddress)))).toEqual([
+      ["2024-01-01T00:00:00Z", 1_000_000n, "bridge"],
+      ["2024-02-01T00:00:00Z", 2_000_001n, "bridge"],
+    ]);
+  });
+
   it("dates the part of an arrival the send's known Lots cannot cover on arrival", () => {
     const lots = replayLots([
       arrive(ETH / 2n, "2024-01-01T00:00:00Z"),

@@ -42,6 +42,14 @@ function rescale(amount: bigint, from: number, to: number): bigint {
   return to >= from ? amount * 10n ** BigInt(to - from) : amount / 10n ** BigInt(from - to);
 }
 
+function rescaleUp(amount: bigint, from: number, to: number): bigint {
+  if (to >= from) return amount * 10n ** BigInt(to - from);
+  const unit = 10n ** BigInt(from - to);
+  return (amount + unit - 1n) / unit;
+}
+
+const minOf = (a: bigint, b: bigint) => (a < b ? a : b);
+
 /** Whether `arrival` looks like the units of `send` arriving over a bridge (AC-4's rule). */
 function isCarryOf(send: TimedTransfer, arrival: TimedTransfer): boolean {
   if (arrival.network === send.network) return false;
@@ -122,17 +130,25 @@ function insertByDate(pool: Lot[], lot: Lot): void {
  * The arrival's share of a send's Lots: the newest of them, so a shortfall
  * (bridge fee) comes off the oldest and no carried date is earlier than the
  * true one. Units the send's known Lots cannot cover are dated on arrival.
+ *
+ * When the arrival has fewer decimals, the running total is rescaled rather
+ * than each Lot, so fractions of a unit left by several Lots still add up; a
+ * unit made from two Lots takes the newer date.
  */
 function carriedLots(sentLots: Lot[], sentDecimals: number, arrival: Transfer): Lot[] {
+  const sentTotal = sentLots.reduce((sum, lot) => sum + lot.amount, 0n);
+  const covered = minOf(rescale(sentTotal, sentDecimals, arrival.decimals), arrival.amount);
   const carried: Lot[] = [];
-  let left = arrival.amount;
+  let walked = 0n;
+  let given = 0n;
   for (const lot of [...sentLots].reverse()) {
-    if (left === 0n) break;
-    const amount = rescale(lot.amount, sentDecimals, arrival.decimals);
-    const part = amount < left ? amount : left;
-    if (part > 0n) carried.unshift({ ...lot, amount: part, origin: "bridge" });
-    left -= part;
+    if (given === covered) break;
+    walked += lot.amount;
+    const upTo = minOf(rescaleUp(walked, sentDecimals, arrival.decimals), covered);
+    if (upTo > given) carried.unshift({ ...lot, amount: upTo - given, origin: "bridge" });
+    given = upTo;
   }
+  const left = arrival.amount - given;
   if (left > 0n) {
     carried.push({ acquiredAt: arrival.timestamp, amount: left, origin: "transfer" });
   }
@@ -149,9 +165,12 @@ export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
   const carries = matchCarries(timed);
   const carriedSends = new Set(carries.values());
 
-  // At one instant, plain arrivals go before sends (a send cannot spend units
-  // that arrive later), and carried arrivals after them (their send must run first).
-  const sameInstantOrder = (t: Transfer) => (t.direction === "out" ? 1 : carries.has(t.id) ? 2 : 0);
+  // At one instant the data gives no order, so arrivals go before sends and a
+  // send there spends the oldest units, leaving the later dates. The one
+  // exception: a carried arrival needs its own send's Lots, so that send runs
+  // first, then the carried arrivals, then every other send.
+  const sameInstantOrder = (t: Transfer) =>
+    t.direction === "in" ? (carries.has(t.id) ? 2 : 0) : carriedSends.has(t.id) ? 1 : 3;
   const ordered = timed.sort(
     (a, b) => a.at - b.at || sameInstantOrder(a) - sameInstantOrder(b) || a.id.localeCompare(b.id),
   );
