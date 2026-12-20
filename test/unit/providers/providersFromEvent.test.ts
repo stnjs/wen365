@@ -31,6 +31,20 @@ describe("providersFromEvent", () => {
     );
   });
 
+  it("returns an Alchemy-backed transfer source beside the balance source", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ jsonrpc: "2.0", id: 1, result: { transfers: [] } });
+    vi.stubGlobal("$fetch", fetchMock);
+
+    await providersFromEvent(withConfig({ alchemyApiKey: "secret-key" })).transfers.listTransfers(
+      "0x0000000000000000000000000000000000000001",
+      [],
+    );
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://eth-mainnet.g.alchemy.com/v2/secret-key");
+  });
+
   it("throws an internal error for an unknown dataProvider", () => {
     const event = withConfig({ dataProvider: "zerion", alchemyApiKey: "key" });
     expect(() => providersFromEvent(event)).toThrow(expect.objectContaining({ kind: "internal" }));
