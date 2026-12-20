@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { getPortfolio } from "@server/services/portfolio.service";
+import { createAlchemyBalanceSource } from "@server/providers/alchemy";
 
 // Mock $fetch for unit tests (Nuxt auto-import not available in node environment)
 const mockFetch = vi.fn();
@@ -24,14 +25,14 @@ describe("portfolio.service", () => {
 
   describe("getPortfolio", () => {
     it("should filter tokens with zero balance", async () => {
-      const promise = getPortfolio("0x123", "test-key");
+      const promise = getPortfolio("0x123", createAlchemyBalanceSource("test-key"));
       await vi.runAllTimersAsync();
       const result = await promise;
       expect(result.tokens.every(token => token.tokenValue > 0)).toBe(true);
     });
 
     it("should filter blacklisted tokens", async () => {
-      const promise = getPortfolio("0x123", "test-key");
+      const promise = getPortfolio("0x123", createAlchemyBalanceSource("test-key"));
       await vi.runAllTimersAsync();
       const result = await promise;
       const blacklistedAddress = "0x0b91b07beb67333225a5ba0259d55aee10e3a578";
@@ -43,7 +44,7 @@ describe("portfolio.service", () => {
     });
 
     it("should sort tokens by value in descending order", async () => {
-      const promise = getPortfolio("0x123", "test-key");
+      const promise = getPortfolio("0x123", createAlchemyBalanceSource("test-key"));
       await vi.runAllTimersAsync();
       const result = await promise;
       if (result.tokens.length > 1) {
@@ -58,7 +59,7 @@ describe("portfolio.service", () => {
     });
 
     it("should calculate total value as sum of all token values rounded to 2 decimals", async () => {
-      const promise = getPortfolio("0x123", "test-key");
+      const promise = getPortfolio("0x123", createAlchemyBalanceSource("test-key"));
       await vi.runAllTimersAsync();
       const result = await promise;
       const sumOfTokenValues = result.tokens.reduce((sum, token) => sum + token.tokenValue, 0);
@@ -67,7 +68,7 @@ describe("portfolio.service", () => {
     });
 
     it("should return correct PortfolioDto structure", async () => {
-      const promise = getPortfolio("0x123", "test-key");
+      const promise = getPortfolio("0x123", createAlchemyBalanceSource("test-key"));
       await vi.runAllTimersAsync();
       const result = await promise;
       expect(result).toHaveProperty("totalValue");
@@ -81,7 +82,7 @@ describe("portfolio.service", () => {
 
     it("should handle empty portfolio gracefully", async () => {
       // This test verifies the service handles cases where all tokens are filtered out
-      const promise = getPortfolio("0x123", "test-key");
+      const promise = getPortfolio("0x123", createAlchemyBalanceSource("test-key"));
       await vi.runAllTimersAsync();
       const result = await promise;
       expect(result).toHaveProperty("tokens");
@@ -90,7 +91,7 @@ describe("portfolio.service", () => {
     });
 
     it("should enrich native token metadata when missing", async () => {
-      const promise = getPortfolio("0x123", "test-key");
+      const promise = getPortfolio("0x123", createAlchemyBalanceSource("test-key"));
       await vi.runAllTimersAsync();
       const result = await promise;
       const nativeTokens = result.tokens.filter(token => token.tokenAddress === null);
@@ -102,7 +103,7 @@ describe("portfolio.service", () => {
     });
 
     it("should include percentage field in all tokens", async () => {
-      const promise = getPortfolio("0x123", "test-key");
+      const promise = getPortfolio("0x123", createAlchemyBalanceSource("test-key"));
       await vi.runAllTimersAsync();
       const result = await promise;
       result.tokens.forEach(token => {
@@ -139,7 +140,7 @@ describe("portfolio.service", () => {
         },
       });
 
-      const promise = getPortfolio("0x123", "test-key");
+      const promise = getPortfolio("0x123", createAlchemyBalanceSource("test-key"));
       await vi.runAllTimersAsync();
       const result = await promise;
 

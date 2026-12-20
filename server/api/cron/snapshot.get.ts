@@ -1,4 +1,5 @@
 import { reposFromEvent } from "@server/repos";
+import { providersFromEvent } from "@server/providers";
 import { createSnapshot, cleanupOldSnapshots } from "@server/services/snapshot.service";
 import { internal, unauthorized, toHttp } from "@server/errors";
 import { logError, logInfo, logWarn } from "@server/utils/logger";
@@ -35,10 +36,6 @@ export default defineEventHandler(async event => {
       throw unauthorized("Invalid CRON token");
     }
 
-    if (!config.alchemyApiKey) {
-      throw internal("Server configuration error: missing ALCHEMY_API_KEY");
-    }
-
     const startTime = Date.now();
     const results: {
       processed: number;
@@ -53,6 +50,7 @@ export default defineEventHandler(async event => {
     };
 
     const { wallets, snapshots } = reposFromEvent(event);
+    const { balances } = providersFromEvent(event);
 
     const dueWallets = await wallets.findDueForSnapshot(MIN_HOURS_BETWEEN_SNAPSHOTS);
 
@@ -67,7 +65,7 @@ export default defineEventHandler(async event => {
       results.processed++;
 
       try {
-        await createSnapshot(wallet.address, config.alchemyApiKey, wallets, snapshots);
+        await createSnapshot(wallet.address, balances, wallets, snapshots);
         results.successful++;
 
         if (results.processed < walletsToProcess.length) {

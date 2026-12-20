@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
-import type { AlchemyToken } from "@server/types/alchemy";
+import type { AlchemyToken } from "@server/providers/alchemy/schemas";
 import {
   convertTokenBalanceToNumberFromToken,
   calculateTokenUsdValue,
   calculatePortfolioTotalValue,
+} from "@server/providers/alchemy/helpers";
+import {
   convertTokenBalanceToNumber,
   extractUsdPrice,
   calculateTokenValue,

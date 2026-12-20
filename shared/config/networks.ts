@@ -6,7 +6,10 @@ import type { TokenMetadataDto } from "#shared/types/TokenMetadataDto";
  * viem chain to APP_KIT_CHAIN_BY_ID in app/config/wagmi.ts. See ADR-0006.
  */
 export interface Network {
+  /** Slug Alchemy uses; the registry key and `NetworkId`. Equals `providerSlugs.alchemy`. */
   alchemySlug: string;
+  /** How each Data provider names this Network. See ADR-0008. */
+  providerSlugs: { alchemy: string };
   /** EIP-155 chain ID — the bridge to viem/wagmi */
   chainId: number;
   displayName: string;
@@ -29,6 +32,7 @@ const ETH_NATIVE: TokenMetadataDto = {
 export const NETWORKS = [
   {
     alchemySlug: "eth-mainnet",
+    providerSlugs: { alchemy: "eth-mainnet" },
     chainId: 1,
     displayName: "Ethereum",
     shortName: "ETH",
@@ -37,6 +41,7 @@ export const NETWORKS = [
   },
   {
     alchemySlug: "base-mainnet",
+    providerSlugs: { alchemy: "base-mainnet" },
     chainId: 8453,
     displayName: "Base",
     shortName: "BASE",
@@ -45,6 +50,7 @@ export const NETWORKS = [
   },
   {
     alchemySlug: "arb-mainnet",
+    providerSlugs: { alchemy: "arb-mainnet" },
     chainId: 42161,
     displayName: "Arbitrum",
     shortName: "ARB",
@@ -53,6 +59,7 @@ export const NETWORKS = [
   },
   {
     alchemySlug: "opt-mainnet",
+    providerSlugs: { alchemy: "opt-mainnet" },
     chainId: 10,
     displayName: "Optimism",
     shortName: "OP",
@@ -61,6 +68,7 @@ export const NETWORKS = [
   },
   {
     alchemySlug: "matic-mainnet",
+    providerSlugs: { alchemy: "matic-mainnet" },
     chainId: 137,
     displayName: "Polygon",
     shortName: "POL",
@@ -79,6 +87,8 @@ export type NetworkId = (typeof NETWORKS)[number]["alchemySlug"];
 export const NETWORK_BY_ID: Record<NetworkId, Network> = Object.fromEntries(
   NETWORKS.map(n => [n.alchemySlug, n]),
 ) as Record<NetworkId, Network>;
+
+export type DataProviderId = keyof Network["providerSlugs"];
 
 export const NETWORK_BY_CHAIN_ID: Record<number, Network> = Object.fromEntries(
   NETWORKS.map(n => [n.chainId, n]),

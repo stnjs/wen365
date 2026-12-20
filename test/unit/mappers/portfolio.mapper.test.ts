@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import type { AlchemyToken } from "@server/types/alchemy";
-import { TokenDtoFromAlchemySchema } from "@server/types/alchemy";
+import type { AlchemyToken } from "@server/providers/alchemy/schemas";
+import { TokenDtoFromAlchemySchema } from "@server/providers/alchemy/schemas";
 import { mapToPortfolioDto } from "@server/mappers/portfolio.mapper";
 
 describe("portfolio.mapper", () => {

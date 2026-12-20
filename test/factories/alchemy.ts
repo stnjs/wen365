@@ -1,4 +1,4 @@
-import type { AlchemyToken, AlchemyTokenMetadata } from "@server/types/alchemy";
+import type { AlchemyToken, AlchemyTokenMetadata } from "@server/providers/alchemy/schemas";
 
 /**
  * Server-side Alchemy DTO factory. Per ADR-0003 these shapes stay server-side
