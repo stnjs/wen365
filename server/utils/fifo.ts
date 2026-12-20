@@ -5,13 +5,12 @@ import type { Transfer } from "@server/providers";
  * Pure and integer-exact: amounts are raw Token units as bigint.
  */
 
-export type LotOrigin = "swap" | "transfer" | "bridge";
-
 export interface Lot {
   /** ISO 8601 UTC instant the units were acquired. */
   acquiredAt: string;
   amount: bigint;
-  origin: LotOrigin;
+  /** A replayed Lot always has a date; `unknown` belongs only to the squaring shortfall. */
+  origin: Exclude<LotOrigin, "unknown">;
   txHash: string;
 }
 
