@@ -40,6 +40,22 @@ _Avoid_: API, vendor, upstream (fine when describing a failure, not the entity).
 The port through which services read a Wallet's live Tokens from the current Data provider; the in-memory adapter replaces it in tests.
 _Avoid_: balance service, fetcher.
 
+**Transfer source**:
+The port through which services read a Wallet's arrivals and sends of Tokens from the current Data provider; the in-memory adapter replaces it in tests.
+_Avoid_: transaction history, activity feed.
+
+**Lot**:
+Units of one Token on one Network that arrived together and share a purchase date, replayed first-in-first-out from transfer history. A Lot whose units the history cannot explain has its date unknown. See [ADR-0007](./docs/adr/0007-holding-period-tracker.md).
+_Avoid_: position, tranche, batch, holding.
+
+**Holding period**:
+The time a Lot has been held since its purchase date.
+_Avoid_: age, holding time.
+
+**Long-term date**:
+The first calendar date on which a Lot counts as held long-term: the same date one year after purchase, plus one day, in the browser's time zone.
+_Avoid_: tax-free date, maturity date, unlock date.
+
 ## Relationships
 
 - A **Session** authenticates exactly one **Wallet Address** on exactly one **Network**.
@@ -47,6 +63,7 @@ _Avoid_: balance service, fetcher.
 - A **Portfolio** is always computed for one **Wallet Address** across many **Networks**.
 - A **Snapshot** contains a frozen list of **Tokens** at the time it was taken; a **Portfolio** contains the current list.
 - Every **Token** belongs to exactly one **Network**.
+- A **Token** in a **Portfolio** has zero or more **Lots**; each **Lot** has one **Long-term date**, unless its date is unknown.
 
 ## Example dialogue
 

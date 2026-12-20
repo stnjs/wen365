@@ -6,22 +6,22 @@ Three ADRs shape this directory. Read them before writing server code:
 
 - [ADR-0004](../docs/adr/0004-domain-error-taxonomy.md) — every throw below the HTTP edge is a `DomainError`. Handlers catch once and call `toHttp(err, event)`.
 - [ADR-0005](../docs/adr/0005-repository-pattern-for-persistence.md) — services take `WalletRepo` / `SnapshotRepo` parameters, never `H3Event` or `SupabaseClient`. Handlers build repos with `reposFromEvent(event)`.
-- [ADR-0008](../docs/adr/0008-data-provider-ports.md) — services read balances through a `BalanceSource`, never Alchemy directly. Handlers build it with `providersFromEvent(event)`.
+- [ADR-0008](../docs/adr/0008-data-provider-ports.md) — services read balances through a `BalanceSource` and transfer history through a `TransferSource`, never Alchemy directly. Handlers build both with `providersFromEvent(event)`. [ADR-0007](../docs/adr/0007-holding-period-tracker.md) covers how transfers become Lots.
 
 ## Layers
 
-| Directory           | Role                                                                                                           |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `server/api/`       | HTTP edge. Auth, validation, build repos, call services, `toHttp` on failure.                                  |
-| `server/services/`  | Business logic and orchestration. Takes repo interfaces, never sees `H3Event`.                                 |
-| `server/repos/`     | Persistence. Supabase adapters plus in-memory adapters for tests.                                              |
-| `server/providers/` | Data provider ports and adapters: `BalanceSource`, `alchemy/`, in-memory source, `providersFromEvent`.         |
-| `server/errors/`    | `DomainError` factories, `toHttp`, `wrapUpstream`.                                                             |
-| `server/mappers/`   | Pure functions turning Alchemy shapes into DTOs from `shared/types/`.                                          |
-| `server/utils/`     | Validation, retry, logging, formatting helpers.                                                                |
-| `server/config/`    | Active Network set, derived from the shared registry and narrowed by `SUPPORTED_NETWORKS` (ADR-0006).          |
-| `server/constants/` | Static data such as the blacklisted-Token list.                                                                |
-| `server/types/`     | Server-only types and Zod schemas (Alchemy response shapes live in `server/providers/alchemy/`, see ADR-0008). |
+| Directory           | Role                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `server/api/`       | HTTP edge. Auth, validation, build repos, call services, `toHttp` on failure.                                             |
+| `server/services/`  | Business logic and orchestration. Takes repo interfaces, never sees `H3Event`.                                            |
+| `server/repos/`     | Persistence. Supabase adapters plus in-memory adapters for tests.                                                         |
+| `server/providers/` | Data provider ports and adapters: `BalanceSource`, `TransferSource`, `alchemy/`, in-memory sources, `providersFromEvent`. |
+| `server/errors/`    | `DomainError` factories, `toHttp`, `wrapUpstream`.                                                                        |
+| `server/mappers/`   | Pure functions turning Alchemy shapes into DTOs from `shared/types/`.                                                     |
+| `server/utils/`     | Validation, retry, logging, formatting helpers.                                                                           |
+| `server/config/`    | Active Network set, derived from the shared registry and narrowed by `SUPPORTED_NETWORKS` (ADR-0006).                     |
+| `server/constants/` | Static data such as the blacklisted-Token list.                                                                           |
+| `server/types/`     | Server-only types and Zod schemas (Alchemy response shapes live in `server/providers/alchemy/`, see ADR-0008).            |
 
 ## Handler shape
 
@@ -115,5 +115,6 @@ logWarn("24h delta unavailable", { walletAddress, kind: err.kind, message: err.m
 - `server/services/snapshot.service.ts` — service taking repo parameters, `compute24hDelta` degradation
 - `server/providers/alchemy/balanceSource.ts` — upstream wrapping, retry, page cap
 - `server/repos/` — repo interfaces with Supabase and in-memory adapters
-- `server/providers/` — `BalanceSource` port, Alchemy adapter, in-memory source
+- `server/providers/` — `BalanceSource` and `TransferSource` ports, Alchemy adapters, in-memory sources
+- `server/utils/fifo.ts` — pure, bigint FIFO replay of transfers into Lots
 - `server/mappers/portfolio.mapper.ts` — mapper pattern

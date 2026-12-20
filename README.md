@@ -26,7 +26,7 @@
 - **SIWE wallet auth.** Sign-In with Ethereum (EIP-4361) via Reown AppKit + Wagmi + Viem. Server-side nonce, signature verification, and an encrypted session cookie.
 - **Multi-chain portfolio.** Aggregates token balances and USD values across **Ethereum, Base, Arbitrum, Optimism, and Polygon** through the Alchemy API. Dust and known-spam tokens filtered out at the seam.
 - **Daily snapshots.** A Vercel Cron writes one `portfolio_snapshots` row per Wallet per day to Supabase, which powers the value-over-time chart and 24-hour delta.
-- **Holding-period tracking _(next)._** Many tax regimes treat crypto held longer than a year more favorably (long-term capital gains, or in some jurisdictions outright tax-free). The next milestone is a per-lot FIFO countdown that tells you exactly when each holding crosses the 1-year line.
+- **Holding-period tracking.** Many tax regimes treat crypto held longer than a year differently. The dashboard replays each Token's transfer history into FIFO Lots and shows, per Lot, its purchase date, its Long-term date (one year and a day later) and the days left. Units the history cannot explain show as "date unknown", never with an invented date.
 
 ## Why it exists
 
@@ -34,7 +34,7 @@ This is a personal project — my playground for trying new tools, AI coding wor
 
 If you're a recruiter or reviewer, the things probably worth your time are:
 
-- **The ADRs in [`docs/adr/`](./docs/adr/)** — short, dated records of the six architectural decisions that shape the codebase (CSR-only, TanStack Query for remote state, DTO contracts at the boundary, domain error taxonomy, repository pattern, and the shared Network registry).
+- **The ADRs in [`docs/adr/`](./docs/adr/)** — short, dated records of the architectural decisions that shape the codebase (CSR-only, TanStack Query for remote state, DTO contracts at the boundary, domain error taxonomy, repository pattern, the shared Network registry, the holding-period tracker, and Data providers behind ports).
 - **[`CONTEXT.md`](./CONTEXT.md)** — the project's domain vocabulary. Code, commits, and conversations all use the same six nouns.
 - **[`AGENTS.md`](./AGENTS.md)** — the entry point for AI coding agents (Claude Code, Codex, Cursor, Copilot), with per-area guides in [`server/`](./server/AGENTS.md), [`app/`](./app/AGENTS.md), and [`test/`](./test/AGENTS.md). Doubles as a fast onboarding doc for a human.
 
@@ -70,11 +70,12 @@ app/                          Client (Nuxt 4 / Vue 3)
 server/                       Server (Nitro)
 ├── api/auth/                 SIWE: nonce, verify, session, signout
 ├── api/portfolio/            Live portfolio + snapshot history
+├── api/holdings/             FIFO Lots per Token (see ADR-0007)
 ├── api/cron/                 Daily snapshot job (Vercel Cron)
 ├── api/health.get.ts         Health probe (reads version from package.json)
 ├── repos/                    Repository pattern over Supabase (see ADR-0005)
-├── providers/                Data provider ports and the Alchemy adapter (see ADR-0008)
-├── services/                 Business logic (portfolio, snapshot)
+├── providers/                Data provider ports (balances, transfers) and the Alchemy adapter (see ADR-0008)
+├── services/                 Business logic (portfolio, snapshot, holdings)
 ├── mappers/                  Alchemy → DTO translation (see ADR-0003)
 ├── errors/                   Domain error taxonomy + HTTP edge (see ADR-0004)
 └── utils/                    Validation, retry, structured logging
@@ -102,7 +103,8 @@ test/
 1. `GET /api/portfolio/:address` paginates Alchemy across the five active chains, deduplicates, enriches native-token metadata, drops sub-$0.50 dust, and returns a Zod-validated `PortfolioDto`.
 2. `GET /api/cron/snapshot` runs once a day (Vercel Cron, `0 0 * * *`) and persists each Wallet's current `PortfolioDto` as a row in Supabase's `portfolio_snapshots`.
 3. `GET /api/portfolio/:address/history?days=N` reads those rows back and returns the value-over-time series for the chart.
-4. The client uses TanStack Query to cache, refetch, and dedupe — no Pinia store for remote data (ADR-0002).
+4. `GET /api/holdings/:address` reads each Network's transfer history for the Portfolio's Tokens (Alchemy Transfers API, at most 10 pages per list), replays it into FIFO Lots per Token per Network, carries dates across a bridge when a send and an arrival match, and squares the Lots with the live balance. Nothing is stored (ADR-0007).
+5. The client uses TanStack Query to cache, refetch, and dedupe — no Pinia store for remote data (ADR-0002).
 
 ## Running locally
 
@@ -172,7 +174,6 @@ When a PR is merged or closed, [`cleanup-previews.yml`](./.github/workflows/clea
 
 Next things I'd build, in rough order:
 
-- **Holding-period tracker** — FIFO per Token, with a per-lot countdown to the 1-year long-term holding threshold. The feature that started this project.
 - **Multi-Wallet aggregation** — track several Addresses under one Session.
 - **NFT line in the Portfolio** — alongside fungible Tokens.
 - **Push notifications** — opt-in alerts when a Portfolio crosses a threshold.
