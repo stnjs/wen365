@@ -312,7 +312,7 @@ it("filters out tokens with zero value", () => {
 
 **Tier 3 — underinvested today, should grow:**
 
-- **API route handlers in `server/api/`** using `@nuxt/test-utils` `setup()` + `$fetch()` against a test instance. Catches: validation gaps, auth bypass, error leakage, response-shape drift. _Only `/api/health` (booted server) and `/api/holdings/:address` are covered today; the biggest gap._ A route that needs a Session or a Data provider can't be driven through a booted server without a real sign-in and real Alchemy, so `test/unit/api/holdings.route.test.ts` calls the handler with Nitro's auto-imports stubbed at the Session and runtime-config boundary and Alchemy mocked at `$fetch`; copy it for such routes.
+- **API route handlers in `server/api/`** using `@nuxt/test-utils` `setup()` + `$fetch()` against a test instance. Catches: validation gaps, auth bypass, error leakage, response-shape drift. _Only `/api/health` and the 401 of `/api/holdings/:address` run through a booted server today; the biggest gap._ A booted test server has no signed-in Session and would call the real Alchemy, so `test/unit/api/holdings.route.test.ts` covers that route's Session and data cases by calling the handler with Nitro's auto-imports stubbed at the Session and runtime-config boundary and Alchemy mocked at `$fetch`. That is a unit test of the handler, not of the request pipeline.
 
 **Tier 4 — defer:**
 

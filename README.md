@@ -75,7 +75,7 @@ server/                       Server (Nitro)
 ├── api/health.get.ts         Health probe (reads version from package.json)
 ├── repos/                    Repository pattern over Supabase (see ADR-0005)
 ├── providers/                Data provider ports (balances, transfers) and the Alchemy adapter (see ADR-0008)
-├── services/                 Business logic (portfolio, snapshot, holdings)
+├── services/                 Business logic (portfolio, snapshot, Lots)
 ├── mappers/                  Alchemy → DTO translation (see ADR-0003)
 ├── errors/                   Domain error taxonomy + HTTP edge (see ADR-0004)
 └── utils/                    Validation, retry, structured logging
