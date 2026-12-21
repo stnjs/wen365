@@ -75,7 +75,8 @@ describe("GET /api/holdings/:address", () => {
   it("answers 403 when the Session's Address differs from the path", async () => {
     const cookie = await signIn(WALLETS.mixed);
 
-    const res = await holdings(WALLETS.tooLong.address, cookie);
+    // The failing Wallet's read answers 502, so a 403 also shows nothing was read first.
+    const res = await holdings(WALLETS.failing.address, cookie);
 
     expect(res.status).toBe(403);
   });
