@@ -156,30 +156,78 @@ function carriedLots(sentLots: Lot[], sentDecimals: number, arrival: Transfer): 
 }
 
 /**
+ * At one instant the data gives no order, so transfers there run in steps
+ * that make each carried Lot exist before it is spent: a carried arrival runs
+ * one step after its send when they share the instant, and a pool's sends run
+ * one step after the last carried arrival into that pool at that instant, so
+ * they can spend its older Lot. Returns transfer id → step. A round trip
+ * within one instant has no such order; walking `timed` in its sorted order
+ * breaks it the same way every time.
+ */
+function sameInstantSteps(
+  timed: TimedTransfer[],
+  carries: Map<string, string>,
+): Map<string, number> {
+  const byId = new Map(timed.map(t => [t.id, t]));
+  const instantPool = (t: TimedTransfer) => `${t.at}|${keyOf(t)}`;
+  const carriedInto = new Map<string, TimedTransfer[]>();
+  for (const t of timed) {
+    if (!carries.has(t.id)) continue;
+    const arrivals = carriedInto.get(instantPool(t));
+    if (arrivals) arrivals.push(t);
+    else carriedInto.set(instantPool(t), [t]);
+  }
+
+  const steps = new Map<string, number>();
+  const visiting = new Set<string>();
+  const stepOf = (t: TimedTransfer): number => {
+    const known = steps.get(t.id);
+    if (known !== undefined) return known;
+    if (visiting.has(t.id)) return 0;
+    visiting.add(t.id);
+    let step = 0;
+    if (t.direction === "in") {
+      const send = byId.get(carries.get(t.id) ?? "");
+      if (send && send.at === t.at) step = stepOf(send) + 1;
+    } else {
+      for (const arrival of carriedInto.get(instantPool(t)) ?? []) {
+        step = Math.max(step, stepOf(arrival) + 1);
+      }
+    }
+    visiting.delete(t.id);
+    steps.set(t.id, step);
+    return step;
+  };
+  timed.forEach(stepOf);
+  return steps;
+}
+
+/**
  * Replays transfers oldest first into open Lots, keyed by `poolKey`. An
  * arrival opens a Lot; a send takes from the oldest Lot first and a partial
  * send splits it. A send beyond every known arrival takes what there is.
  */
 export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
-  const timed: TimedTransfer[] = transfers.map(t => ({ ...t, at: Date.parse(t.timestamp) }));
+  const timed: TimedTransfer[] = transfers
+    .map(t => ({ ...t, at: Date.parse(t.timestamp) }))
+    .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
   const carries = matchCarries(timed);
   const carriedSends = new Set(carries.values());
-  const instantPool = (t: TimedTransfer) => `${t.at}|${keyOf(t)}`;
-  const carriedInto = new Set(timed.filter(t => carries.has(t.id)).map(instantPool));
+  const steps = sameInstantSteps(timed, carries);
 
-  // At one instant the data gives no order, so the order is chosen so that
-  // dates err late (ADR-0007): plain arrivals first, then other sends, which
-  // take the oldest units, then carried sends, which so carry newer ones, then
-  // carried arrivals. Sends from a pool that a carried arrival reaches at that
-  // instant run after it, so they spend the carried, older Lot, and among them
-  // too the other sends go before a carried one.
-  const sameInstantOrder = (t: TimedTransfer) => {
+  // Within a step the order is chosen so that dates err late (ADR-0007):
+  // plain arrivals first, then other sends, which take the oldest units, then
+  // carried sends, which so carry newer ones, then carried arrivals.
+  const kindRank = (t: TimedTransfer) => {
     if (t.direction === "in") return carries.has(t.id) ? 3 : 0;
-    const sendRank = carriedSends.has(t.id) ? 2 : 1;
-    return carriedInto.has(instantPool(t)) ? sendRank + 3 : sendRank;
+    return carriedSends.has(t.id) ? 2 : 1;
   };
   const ordered = timed.sort(
-    (a, b) => a.at - b.at || sameInstantOrder(a) - sameInstantOrder(b) || a.id.localeCompare(b.id),
+    (a, b) =>
+      a.at - b.at ||
+      (steps.get(a.id) ?? 0) - (steps.get(b.id) ?? 0) ||
+      kindRank(a) - kindRank(b) ||
+      a.id.localeCompare(b.id),
   );
 
   const pools = new Map<string, Lot[]>();
