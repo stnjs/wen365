@@ -188,7 +188,7 @@ describe("getLots", () => {
     },
   );
 
-  describe("when a send lands between the balance read and the history read", () => {
+  describe("when a transfer lands while the balance and history are read", () => {
     afterEach(() => {
       vi.useRealTimers();
     });
@@ -205,12 +205,14 @@ describe("getLots", () => {
       return { source, calls: () => calls };
     };
 
-    // 1 ETH bought in January and 1 in March, 1/64 ETH of gas paid, 1 ETH
-    // bridged to Base, then 1/64 ETH sent just after the first balance read.
     const onBase = token({ network: "base-mainnet", tokenBalance: 1, tokenValue: 2000 });
-    const beforeSend = [token({ tokenBalance: 0.984375, tokenValue: 1968.75 }), onBase];
-    const afterSend = [token({ tokenBalance: 0.96875, tokenValue: 1937.5 }), onBase];
-    const history = () =>
+    const ethereumHolding = (eth: number) => [
+      token({ tokenBalance: eth, tokenValue: eth * 2000 }),
+      onBase,
+    ];
+    // 1 ETH bought in January and 1 in March, 1/64 ETH of gas paid, 1 ETH
+    // bridged to Base, then one more transfer close to the first balance read.
+    const history = (late: Transfer) =>
       createInMemoryTransferSource([
         transfer({ direction: "in", amount: ETH, timestamp: "2024-01-01T00:00:00Z" }),
         transfer({ direction: "in", amount: ETH, timestamp: "2024-03-01T00:00:00Z" }),
@@ -221,32 +223,60 @@ describe("getLots", () => {
           timestamp: "2024-06-01T12:10:00Z",
           network: "base-mainnet",
         }),
-        transfer({ direction: "out", amount: ETH / 64n, timestamp: "2024-06-02T00:00:01Z" }),
+        late,
       ]);
+    const sendAfterFirstRead = transfer({
+      direction: "out",
+      amount: ETH / 64n,
+      timestamp: "2024-06-02T00:00:01Z",
+    });
 
-    // Bug (review): the send was in the history but not in the balance, which
-    // hid the gas from the set-aside, so the bridge carried a date earlier than
-    // the true one (ADR-0007: dates err late).
-    it("keeps the dates gas left behind on the bridged Lots", async () => {
+    // Bug (review): a send in the history but not yet in the balance hid the
+    // gas from the set-aside, so the bridge carried a date earlier than the
+    // true one (ADR-0007: dates err late). Reading again fixed the bridge, but
+    // squaring with the stale read then kept the set-aside January unit on
+    // Ethereum. A second read that is higher, from an arrival the history has
+    // not seen, must not hide the gas either.
+    it.each([
+      [
+        "a send lands after the first balance read",
+        sendAfterFirstRead,
+        [ethereumHolding(0.984375), ethereumHolding(0.96875)],
+        [["2024-03-01T00:00:00Z", 0.96875, "transfer"]],
+      ],
+      [
+        "an arrival lands after the history read",
+        transfer({ direction: "in", amount: ETH / 64n, timestamp: "2024-06-01T23:30:00Z" }),
+        [ethereumHolding(1), ethereumHolding(1.03125)],
+        [
+          ["2024-03-01T00:00:00Z", 0.984375, "transfer"],
+          ["2024-06-01T23:30:00Z", 0.015625, "transfer"],
+        ],
+      ],
+    ])("keeps the dates gas left behind when %s", async (_label, late, reads, onEthereum) => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2024-06-02T00:00:00Z"));
-      const { source } = balanceReads(beforeSend, afterSend);
+      const { source } = balanceReads(...reads);
 
-      const lots = await getLots(WALLET, source, history());
+      const lots = await getLots(WALLET, source, history(late));
 
-      const base = lots.tokens.find(t => t.network === "base-mainnet");
-      expect(base?.lots.map(lot => [lot.acquiredAt, lot.amount, lot.origin])).toEqual([
+      const lotsOn = (network: NetworkId) =>
+        lots.tokens
+          .find(t => t.network === network)
+          ?.lots.map(lot => [lot.acquiredAt, lot.amount, lot.origin]);
+      expect(lotsOn("base-mainnet")).toEqual([
         ["2024-01-01T00:00:00Z", 0.984375, "bridge"],
         ["2024-03-01T00:00:00Z", 0.015625, "bridge"],
       ]);
+      expect(lotsOn("eth-mainnet")).toEqual(onEthereum);
     });
 
     it("reads the balance only once when the newest transfer is hours old", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2024-06-02T02:00:01Z"));
-      const { source, calls } = balanceReads(afterSend);
+      const { source, calls } = balanceReads(ethereumHolding(0.96875));
 
-      await getLots(WALLET, source, history());
+      await getLots(WALLET, source, history(sendAfterFirstRead));
 
       expect(calls()).toBe(1);
     });

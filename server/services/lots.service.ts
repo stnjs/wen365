@@ -99,6 +99,7 @@ function unexplainedUnits(
 function tokenLots(
   token: TokenDto,
   pools: Map<string, Lot[]>,
+  balances: Map<string, bigint>,
   truncated: ReadonlySet<NetworkId>,
 ): TokenLotsDto {
   const base = {
@@ -110,8 +111,8 @@ function tokenLots(
   if (truncated.has(token.network)) return { ...base, historyTooLong: true, lots: [] };
 
   const decimals = decimalsOf(token);
-  const open = pools.get(poolKey(token.network, token.tokenAddress)) ?? [];
-  const squared = squareWithBalance(open, balanceUnits(token.tokenBalance, decimals));
+  const key = poolKey(token.network, token.tokenAddress);
+  const squared = squareWithBalance(pools.get(key) ?? [], balances.get(key) ?? 0n);
   const lots = squared.lots.map(lot => mapToLotDto(lot, decimals, token.tokenPrice));
   if (squared.unknownAmount > 0n) {
     lots.push(mapToLotDto({ amount: squared.unknownAmount }, decimals, token.tokenPrice));
@@ -130,8 +131,9 @@ function tokenLots(
  * read. A send landing between the two reads is in the history but not the
  * balance, and would hide gas from the first replay, so the bridge would
  * carry an earlier date. When the history holds a transfer that recent, the
- * Portfolio is read again and the first replay uses the lower balance of
- * each pool: a change between the reads can then only make dates later.
+ * Portfolio is read again, and both the first replay and the squaring use the
+ * lower balance of each pool. One change between the reads can then only make
+ * dates later; a Token missing from the second read squares to no Lots.
  */
 export async function getLots(
   walletAddress: string,
@@ -144,13 +146,13 @@ export async function getLots(
     walletAddress,
     tokensToRead(portfolio.tokens.map(t => ({ network: t.network, tokenAddress: t.tokenAddress }))),
   );
-  let balancesForGas = balancesByPool(portfolio.tokens);
+  let held = balancesByPool(portfolio.tokens);
   if (history.transfers.some(t => Date.parse(t.timestamp) > firstReadAt - RACE_WINDOW_MS)) {
     const reread = await getPortfolio(walletAddress, balances);
-    balancesForGas = lowerBalances(balancesForGas, balancesByPool(reread.tokens));
+    held = lowerBalances(held, balancesByPool(reread.tokens));
   }
-  const unexplained = unexplainedUnits(replayLots(history.transfers), balancesForGas);
+  const unexplained = unexplainedUnits(replayLots(history.transfers), held);
   const pools = replayLots(history.transfers, unexplained);
   const truncated = new Set(history.truncatedNetworks);
-  return { tokens: portfolio.tokens.map(token => tokenLots(token, pools, truncated)) };
+  return { tokens: portfolio.tokens.map(token => tokenLots(token, pools, held, truncated)) };
 }
