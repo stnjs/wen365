@@ -100,7 +100,7 @@ logWarn("24h delta unavailable", { walletAddress, kind: err.kind, message: err.m
 ```
 
 - Never log API keys, session secrets, signatures, or full upstream payloads.
-- `toHttp` already logs every DomainError with its path, kind, message, and cause. Only log before `toHttp` when you have context it lacks.
+- `toHttp` already logs every DomainError with its path, kind, message, and cause, keeping only the scheme and host of any URL in the cause's message, since a failed fetch names its URL and Alchemy's holds the key. Only log before `toHttp` when you have context it lacks.
 - For multi-step flows, generate a `requestId` with `crypto.randomUUID()` and put it in every log context so the steps can be correlated. `server/api/auth/verify.post.ts` shows both patterns.
 
 ## Data rules
