@@ -74,6 +74,8 @@ path: full
 - the self-check's AC-6 row still said five route cases skipped the Nitro pipeline and cited a removed test → `stale-guidance`
 - the booted 403 test no longer showed that a forbidden request reads nothing first → `test-asserts-too-little`
 - `fifo.ts` and ADR-0007 said each bridge sets aside that many units, though each pool is topped up to that many across its bridges → `inaccurate-comment`
+- after a second balance read, squaring still used the first read and kept the gas set aside for a bridge with its early date on the sending Network → `reads-from-different-moments`
+- no test read a second balance higher than the first, so taking the later read instead of the lower one went unnoticed → `test-asserts-too-little`
 
 ## Friction
 
