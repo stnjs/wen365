@@ -51,22 +51,43 @@ function balanceUnits(balance: number, decimals: number): bigint {
 
 const decimalsOf = (token: TokenDto) => token.tokenMetadata.decimals ?? DEFAULT_DECIMALS;
 
-/**
- * Per pool, the units the replay holds beyond today's balance: gas paid in
- * the native Token, mostly, which the history never shows. A pool of a Token
- * outside the Portfolio counts as holding nothing, so dust there only makes
- * carried dates later.
- */
-function unexplainedUnits(
-  pools: Map<string, Lot[]>,
-  tokens: readonly TokenDto[],
-): Map<string, bigint> {
-  const balances = new Map(
+// A transfer newer than this, measured from the first balance read, may have
+// landed between that read and the history read. The hour leaves room for the
+// balance read lagging the chain and for block clocks running behind.
+const RACE_WINDOW_MS = 60 * 60 * 1000;
+
+function balancesByPool(tokens: readonly TokenDto[]): Map<string, bigint> {
+  return new Map(
     tokens.map(token => [
       poolKey(token.network, token.tokenAddress),
       balanceUnits(token.tokenBalance, decimalsOf(token)),
     ]),
   );
+}
+
+/** Per pool, the lower of two balance reads; a pool missing from a read holds nothing. */
+function lowerBalances(
+  first: Map<string, bigint>,
+  second: Map<string, bigint>,
+): Map<string, bigint> {
+  return new Map(
+    [...first].map(([key, units]) => {
+      const later = second.get(key) ?? 0n;
+      return [key, later < units ? later : units];
+    }),
+  );
+}
+
+/**
+ * Per pool, the units the replay holds beyond the balance: gas paid in the
+ * native Token, mostly, which the history never shows. A pool of a Token
+ * outside the Portfolio counts as holding nothing, so dust there only makes
+ * carried dates later.
+ */
+function unexplainedUnits(
+  pools: Map<string, Lot[]>,
+  balances: Map<string, bigint>,
+): Map<string, bigint> {
   const unexplained = new Map<string, bigint>();
   for (const [key, lots] of pools) {
     const surplus = surplusOver(lots, balances.get(key) ?? 0n);
@@ -104,18 +125,31 @@ function tokenLots(
  * with today's balance. Nothing is stored (ADR-0007). The first replay only
  * finds each pool's unexplained units, which the second keeps out of what a
  * bridge carries.
+ *
+ * The Portfolio is read before the history because it names the Tokens to
+ * read. A send landing between the two reads is in the history but not the
+ * balance, and would hide gas from the first replay, so the bridge would
+ * carry an earlier date. When the history holds a transfer that recent, the
+ * Portfolio is read again and the first replay uses the lower balance of
+ * each pool: a change between the reads can then only make dates later.
  */
 export async function getLots(
   walletAddress: string,
   balances: BalanceSource,
   transfers: TransferSource,
 ): Promise<LotsDto> {
+  const firstReadAt = Date.now();
   const portfolio = await getPortfolio(walletAddress, balances);
   const history = await transfers.listTransfers(
     walletAddress,
     tokensToRead(portfolio.tokens.map(t => ({ network: t.network, tokenAddress: t.tokenAddress }))),
   );
-  const unexplained = unexplainedUnits(replayLots(history.transfers), portfolio.tokens);
+  let balancesForGas = balancesByPool(portfolio.tokens);
+  if (history.transfers.some(t => Date.parse(t.timestamp) > firstReadAt - RACE_WINDOW_MS)) {
+    const reread = await getPortfolio(walletAddress, balances);
+    balancesForGas = lowerBalances(balancesForGas, balancesByPool(reread.tokens));
+  }
+  const unexplained = unexplainedUnits(replayLots(history.transfers), balancesForGas);
   const pools = replayLots(history.transfers, unexplained);
   const truncated = new Set(history.truncatedNetworks);
   return { tokens: portfolio.tokens.map(token => tokenLots(token, pools, truncated)) };

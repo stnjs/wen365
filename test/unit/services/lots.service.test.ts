@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { getLots } from "@server/services/lots.service";
 import {
   createInMemoryBalanceSource,
   createInMemoryTransferSource,
+  type BalanceSource,
   type Transfer,
 } from "@server/providers";
 
@@ -186,6 +187,70 @@ describe("getLots", () => {
       ]);
     },
   );
+
+  describe("when a send lands between the balance read and the history read", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // The balance as each read finds it, in order; later reads repeat the last.
+    const balanceReads = (...reads: TokenDto[][]) => {
+      let calls = 0;
+      const source: BalanceSource = {
+        listTokens: address => {
+          const tokens = reads[Math.min(calls++, reads.length - 1)] ?? [];
+          return createInMemoryBalanceSource(tokens).listTokens(address);
+        },
+      };
+      return { source, calls: () => calls };
+    };
+
+    // 1 ETH bought in January and 1 in March, 1/64 ETH of gas paid, 1 ETH
+    // bridged to Base, then 1/64 ETH sent just after the first balance read.
+    const onBase = token({ network: "base-mainnet", tokenBalance: 1, tokenValue: 2000 });
+    const beforeSend = [token({ tokenBalance: 0.984375, tokenValue: 1968.75 }), onBase];
+    const afterSend = [token({ tokenBalance: 0.96875, tokenValue: 1937.5 }), onBase];
+    const history = () =>
+      createInMemoryTransferSource([
+        transfer({ direction: "in", amount: ETH, timestamp: "2024-01-01T00:00:00Z" }),
+        transfer({ direction: "in", amount: ETH, timestamp: "2024-03-01T00:00:00Z" }),
+        transfer({ direction: "out", amount: ETH, timestamp: "2024-06-01T12:00:00Z" }),
+        transfer({
+          direction: "in",
+          amount: ETH,
+          timestamp: "2024-06-01T12:10:00Z",
+          network: "base-mainnet",
+        }),
+        transfer({ direction: "out", amount: ETH / 64n, timestamp: "2024-06-02T00:00:01Z" }),
+      ]);
+
+    // Bug (review): the send was in the history but not in the balance, which
+    // hid the gas from the set-aside, so the bridge carried a date earlier than
+    // the true one (ADR-0007: dates err late).
+    it("keeps the dates gas left behind on the bridged Lots", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2024-06-02T00:00:00Z"));
+      const { source } = balanceReads(beforeSend, afterSend);
+
+      const lots = await getLots(WALLET, source, history());
+
+      const base = lots.tokens.find(t => t.network === "base-mainnet");
+      expect(base?.lots.map(lot => [lot.acquiredAt, lot.amount, lot.origin])).toEqual([
+        ["2024-01-01T00:00:00Z", 0.984375, "bridge"],
+        ["2024-03-01T00:00:00Z", 0.015625, "bridge"],
+      ]);
+    });
+
+    it("reads the balance only once when the newest transfer is hours old", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2024-06-02T02:00:01Z"));
+      const { source, calls } = balanceReads(afterSend);
+
+      await getLots(WALLET, source, history());
+
+      expect(calls()).toBe(1);
+    });
+  });
 
   it("gives an empty answer for an empty Portfolio", async () => {
     const lots = await getLots(
