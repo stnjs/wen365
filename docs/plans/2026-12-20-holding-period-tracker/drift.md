@@ -40,6 +40,18 @@ path: full
 - @coderabbitai `server/providers/transferSource.inmemory.ts:19` the in-memory transfer source returned truncated Networks' transfers that the port promises to leave out → `stand-in-drifts-from-port`
 - @coderabbitai `server/utils/fifo.ts:131` carried Lots were rescaled one by one, so fractions lost across decimals became a transfer-dated remainder → `per-item-rounding`
 - @coderabbitai `server/utils/fifo.ts:154` a send in the same block as a carried arrival ran before the carry and spent the newer Lot → `unchecked-tie-order`
+- @coderabbitai `server/utils/fifo.ts:179` an onward bridge in the same second as the hop before replayed its send before the carried arrival, so it carried the oldest Lot's date → `unchecked-tie-order`
+- @coderabbitai `test/nuxt/api/holdings.test.ts:6` five of six route cases called the handler instead of the booted Nitro pipeline the criterion names → `verify-layer-substituted`
+- @coderabbitai `server/services/lots.service.ts:60` a bridge carried dates before the gas its Network's history misses was set aside, so a carried date could be early → `contract-misses-edge-case`
+- @coderabbitai `server/errors/toHttp.ts:48` a failed fetch's message was logged whole, with the Alchemy API key in the URL's path → `secret-in-log`
+- @coderabbitai `server/providers/alchemy/transferSource.ts:97` a transfer list kept asking for pages after another list had failed the read → `work-after-failure`
+- @coderabbitai `server/providers/alchemy/transferSource.ts:19` internal transfers were not read on Base, where Alchemy serves them → `query-scope-misses-history`
+- @coderabbitai `server/AGENTS.md:18` the rule said every adapter returns `shared/types/` DTOs, but the transfer port returns server-only types → `stale-guidance`
+- @coderabbitai `docs/patterns/unlisted-supporting-change.md:11` the pattern asked criteria to name implementation choices, against the rule that criteria state observable behaviour → `guidance-conflict`
+- @coderabbitai `docs/patterns/quadratic-scan.md:13` the Good line bounded the window but not repeated scans of the same candidates → `inaccurate-comment`
+- @coderabbitai `docs/patterns/inaccurate-comment.md:13` the Good line said retries absorb a 429, though the last attempt can still be rate-limited → `inaccurate-comment`
+- @coderabbitai `docs/patterns/untested-new-module.md:9` the pattern asked every new module for its own test, against the rule that coverage at a higher seam is enough → `guidance-conflict`
+- @coderabbitai `docs/patterns/verify-layer-substituted.md:13` the Good line let a disclosure stand for a Verify layer, where only an approved amendment changes it → `guidance-conflict`
 
 ## Self-caught
 
@@ -58,6 +70,9 @@ path: full
 - a bridge's send ran before another send in its block and carried the oldest Lot's date → `unchecked-tie-order`
 - a two-hop bridge's onward send, in the block where its carried arrival landed, ran by id and carried the oldest Lot's date → `unchecked-tie-order`
 - `fifo.ts` and ADR-0007 said a carried date is never early and listed gas as date unknown, though gas the history misses can date a bridge early → `inaccurate-comment`
+- the self-check's AC-6 row still said five route cases skipped the Nitro pipeline and cited a removed test → `stale-guidance`
+- the booted 403 test no longer showed that a forbidden request reads nothing first → `test-asserts-too-little`
+- `fifo.ts` and ADR-0007 said each bridge sets aside that many units, though each pool is topped up to that many across its bridges → `inaccurate-comment`
 
 ## Friction
 
@@ -68,3 +83,5 @@ path: full
 - the known-Token script imports the TypeScript Network registry through Node's type stripping → `undocumented-tooling-quirk`
 - `test/AGENTS.md` asks for synthetic Addresses, but the known-Token tests need USDC's real contracts → `guidance-conflict`
 - the booted test server warns that bigint literals are not in Nitro's `es2019` target → `undocumented-tooling-quirk`
+- one of twenty rounds of the booted holdings test skipped all six cases at setup while the machine was heavily loaded → `parallel-test-timeouts`
+- the Nuxt Vitest environment has no file URL in `import.meta.url`, so the test's Nitro plugin path is resolved from the repo root → `undocumented-tooling-quirk`
