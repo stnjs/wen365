@@ -43,6 +43,7 @@ path: full
 - @coderabbitai `server/utils/fifo.ts:179` an onward bridge in the same second as the hop before replayed its send before the carried arrival, so it carried the oldest Lot's date → `unchecked-tie-order`
 - @coderabbitai `test/nuxt/api/holdings.test.ts:6` five of six route cases called the handler instead of the booted Nitro pipeline the criterion names → `verify-layer-substituted`
 - @coderabbitai `server/services/lots.service.ts:60` a bridge carried dates before the gas its Network's history misses was set aside, so a carried date could be early → `contract-misses-edge-case`
+- @coderabbitai `server/services/lots.service.ts:114` the balance was read before the transfer history, so a send landing between the two reads hid gas from the set-aside and dated part of a bridge early → `reads-from-different-moments`
 - @coderabbitai `server/errors/toHttp.ts:48` a failed fetch's message was logged whole, with the Alchemy API key in the URL's path → `secret-in-log`
 - @coderabbitai `server/providers/alchemy/transferSource.ts:97` a transfer list kept asking for pages after another list had failed the read → `work-after-failure`
 - @coderabbitai `server/providers/alchemy/transferSource.ts:19` internal transfers were not read on Base, where Alchemy serves them → `query-scope-misses-history`
