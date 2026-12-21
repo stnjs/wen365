@@ -67,6 +67,7 @@ async function listDirection(
   walletAddress: string,
   direction: Direction,
   contracts: string[],
+  readFailed: () => boolean,
 ): Promise<ListResult> {
   const url = `https://${NETWORK_BY_ID[network].providerSlugs.alchemy}.g.alchemy.com/v2/${apiKey}`;
   const category = [
@@ -91,6 +92,8 @@ async function listDirection(
   let pageKey: string | undefined;
   let calls = 0;
   do {
+    // Another list has failed the read, so the rest of this one goes unused.
+    if (readFailed()) return { transfers: [], truncated: false, calls };
     if (calls >= MAX_TRANSFER_PAGES) return { transfers: [], truncated: true, calls };
     const page = await getPage(url, pageKey ? { ...baseParams, pageKey } : baseParams);
     transfers.push(...page.transfers);
@@ -140,17 +143,22 @@ function toTransfer(
 
 /**
  * Runs tasks with at most `limit` in flight; rejects on the first failure and
- * starts no task after it, since the read has already failed.
+ * starts no task after it, since the read has already failed. Each task is
+ * told whether that has happened, so one already running can stop early.
  */
-async function runLimited<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
+async function runLimited<T>(
+  tasks: ((failed: () => boolean) => Promise<T>)[],
+  limit: number,
+): Promise<T[]> {
   const results: T[] = new Array(tasks.length);
   let next = 0;
   let failed = false;
+  const hasFailed = () => failed;
   const worker = async () => {
     for (let index = next++; !failed && index < tasks.length; index = next++) {
       const task = tasks[index];
       try {
-        if (task) results[index] = await task();
+        if (task) results[index] = await task(hasFailed);
       } catch (error) {
         failed = true;
         throw error;
@@ -181,7 +189,7 @@ export function createAlchemyTransferSource(
       });
 
       const lists = await runLimited(
-        jobs.map(job => async () => ({
+        jobs.map(job => async (readFailed: () => boolean) => ({
           job,
           list: await listDirection(
             alchemyApiKey,
@@ -189,6 +197,7 @@ export function createAlchemyTransferSource(
             address,
             job.direction,
             job.contracts,
+            readFailed,
           ),
         })),
         CONCURRENCY,

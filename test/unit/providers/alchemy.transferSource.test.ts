@@ -246,6 +246,24 @@ describe("alchemy transfer source", () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
+  // Bug: a list already paging when another failed kept asking for its
+  // remaining pages, spending Alchemy calls on a read that had failed.
+  it("asks for no further page of a list once another list has failed", async () => {
+    mockFetch.mockImplementation(async (_url: string, options: { body: { params: Params[] } }) => {
+      if (options.body.params[0]?.toAddress) return { result: { transfers: "nope" } };
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      return transfersPage([makeAlchemyTransfer()], "more");
+    });
+
+    const err = await settle(
+      createAlchemyTransferSource("key", ["base-mainnet"]).listTransfers(WALLET, []),
+    ).catch(e => e);
+
+    expect(DomainError.is(err) && err.kind).toBe("upstreamFailed");
+    // The failed arrivals list and the first page of sends, already in flight.
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
   it("maps HTTP 429 to a rateLimited error", async () => {
     mockFetch.mockRejectedValue(Object.assign(new Error("slow down"), { statusCode: 429 }));
 
