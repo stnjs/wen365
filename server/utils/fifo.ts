@@ -210,10 +210,11 @@ function sameInstantSteps(
  * `unexplained` gives, per pool, the units an earlier replay held beyond the
  * balance (`surplusOver`): mostly gas paid in the native Token, which the
  * history never shows. Gas paid before a bridge came off the oldest units, so
- * before each bridge's send that many of the pool's oldest units are set
- * aside, and the bridge carries the dates after them; gas paid later only
- * makes those dates later. The set-aside units rejoin the pool at the end,
- * where squaring with the balance removes them.
+ * before each bridge's send the pool's oldest units are set aside until that
+ * many are aside in total across all its bridges, and the bridge carries the
+ * dates after them; gas paid later only makes those dates later. The
+ * set-aside units rejoin the pool at the end, where squaring with the balance
+ * removes them.
  */
 export function replayLots(
   transfers: Transfer[],
