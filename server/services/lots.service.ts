@@ -4,7 +4,7 @@ import { KNOWN_TOKENS, type KnownToken } from "@server/constants/knownTokens";
 import type { BalanceSource, TokenRef, TransferSource } from "@server/providers";
 import { getPortfolio } from "@server/services/portfolio.service";
 import { mapToLotDto } from "@server/mappers/lot.mapper";
-import { poolKey, replayLots, squareWithBalance, type Lot } from "@server/utils/fifo";
+import { poolKey, replayLots, squareWithBalance, surplusOver, type Lot } from "@server/utils/fifo";
 
 // Same fallback the Portfolio uses when a Token reports no decimals.
 const DEFAULT_DECIMALS = 18;
@@ -49,6 +49,32 @@ function balanceUnits(balance: number, decimals: number): bigint {
   return parseUnits(balance.toFixed(Math.min(decimals, 100)), decimals);
 }
 
+const decimalsOf = (token: TokenDto) => token.tokenMetadata.decimals ?? DEFAULT_DECIMALS;
+
+/**
+ * Per pool, the units the replay holds beyond today's balance: gas paid in
+ * the native Token, mostly, which the history never shows. A pool of a Token
+ * outside the Portfolio counts as holding nothing, so dust there only makes
+ * carried dates later.
+ */
+function unexplainedUnits(
+  pools: Map<string, Lot[]>,
+  tokens: readonly TokenDto[],
+): Map<string, bigint> {
+  const balances = new Map(
+    tokens.map(token => [
+      poolKey(token.network, token.tokenAddress),
+      balanceUnits(token.tokenBalance, decimalsOf(token)),
+    ]),
+  );
+  const unexplained = new Map<string, bigint>();
+  for (const [key, lots] of pools) {
+    const surplus = surplusOver(lots, balances.get(key) ?? 0n);
+    if (surplus > 0n) unexplained.set(key, surplus);
+  }
+  return unexplained;
+}
+
 function tokenLots(
   token: TokenDto,
   pools: Map<string, Lot[]>,
@@ -62,7 +88,7 @@ function tokenLots(
   };
   if (truncated.has(token.network)) return { ...base, historyTooLong: true, lots: [] };
 
-  const decimals = token.tokenMetadata.decimals ?? DEFAULT_DECIMALS;
+  const decimals = decimalsOf(token);
   const open = pools.get(poolKey(token.network, token.tokenAddress)) ?? [];
   const squared = squareWithBalance(open, balanceUnits(token.tokenBalance, decimals));
   const lots = squared.lots.map(lot => mapToLotDto(lot, decimals, token.tokenPrice));
@@ -75,7 +101,9 @@ function tokenLots(
 /**
  * Lots of every Token in the live Portfolio (after the dust floor and the
  * blocklist), replayed from transfer history on each request and squared
- * with today's balance. Nothing is stored (ADR-0007).
+ * with today's balance. Nothing is stored (ADR-0007). The first replay only
+ * finds each pool's unexplained units, which the second keeps out of what a
+ * bridge carries.
  */
 export async function getLots(
   walletAddress: string,
@@ -87,7 +115,8 @@ export async function getLots(
     walletAddress,
     tokensToRead(portfolio.tokens.map(t => ({ network: t.network, tokenAddress: t.tokenAddress }))),
   );
-  const pools = replayLots(history.transfers);
+  const unexplained = unexplainedUnits(replayLots(history.transfers), portfolio.tokens);
+  const pools = replayLots(history.transfers, unexplained);
   const truncated = new Set(history.truncatedNetworks);
   return { tokens: portfolio.tokens.map(token => tokenLots(token, pools, truncated)) };
 }

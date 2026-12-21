@@ -146,6 +146,47 @@ describe("getLots", () => {
     expect(lots.tokens.map(t => [t.network, t.tokenAddress])).toEqual([["eth-mainnet", null]]);
   });
 
+  // Bug: gas paid in ETH is not in the history, so a bridge carried the dates
+  // of the oldest units although gas had already spent some of them, and the
+  // carried date came out earlier than the true one (ADR-0007: dates err late).
+  it.each([
+    [
+      "part of the balance",
+      ETH,
+      [token({ tokenBalance: 0.984375, tokenValue: 1968.75 })],
+      0.015625,
+    ],
+    ["the whole balance", ETH + (ETH * 63n) / 64n, [], 1],
+  ])(
+    "carries the dates gas left behind when a bridge moves %s",
+    async (_label, bridged, ethereumHeld, fromMarch) => {
+      // 1 ETH bought in January and 1 in March; 1/64 ETH of gas paid since.
+      const balances = createInMemoryBalanceSource([
+        ...ethereumHeld,
+        token({ network: "base-mainnet", tokenBalance: Number(bridged) / 1e18, tokenValue: 100 }),
+      ]);
+      const transfers = createInMemoryTransferSource([
+        transfer({ direction: "in", amount: ETH, timestamp: "2024-01-01T00:00:00Z" }),
+        transfer({ direction: "in", amount: ETH, timestamp: "2024-03-01T00:00:00Z" }),
+        transfer({ direction: "out", amount: bridged, timestamp: "2024-06-01T12:00:00Z" }),
+        transfer({
+          direction: "in",
+          amount: bridged,
+          timestamp: "2024-06-01T12:10:00Z",
+          network: "base-mainnet",
+        }),
+      ]);
+
+      const lots = await getLots(WALLET, balances, transfers);
+
+      const base = lots.tokens.find(t => t.network === "base-mainnet");
+      expect(base?.lots.map(lot => [lot.acquiredAt, lot.amount, lot.origin])).toEqual([
+        ["2024-01-01T00:00:00Z", 0.984375, "bridge"],
+        ["2024-03-01T00:00:00Z", fromMarch, "bridge"],
+      ]);
+    },
+  );
+
   it("gives an empty answer for an empty Portfolio", async () => {
     const lots = await getLots(
       WALLET,

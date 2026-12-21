@@ -206,8 +206,19 @@ function sameInstantSteps(
  * Replays transfers oldest first into open Lots, keyed by `poolKey`. An
  * arrival opens a Lot; a send takes from the oldest Lot first and a partial
  * send splits it. A send beyond every known arrival takes what there is.
+ *
+ * `unexplained` gives, per pool, the units an earlier replay held beyond the
+ * balance (`surplusOver`): mostly gas paid in the native Token, which the
+ * history never shows. Gas paid before a bridge came off the oldest units, so
+ * before each bridge's send that many of the pool's oldest units are set
+ * aside, and the bridge carries the dates after them; gas paid later only
+ * makes those dates later. The set-aside units rejoin the pool at the end,
+ * where squaring with the balance removes them.
  */
-export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
+export function replayLots(
+  transfers: Transfer[],
+  unexplained: ReadonlyMap<string, bigint> = new Map(),
+): Map<string, Lot[]> {
   const timed: TimedTransfer[] = transfers
     .map(t => ({ ...t, at: Date.parse(t.timestamp) }))
     .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
@@ -237,12 +248,23 @@ export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
     return pool;
   };
   const sentLots = new Map<string, { lots: Lot[]; decimals: number }>();
+  const setAside = new Map<string, { lots: Lot[]; amount: bigint }>();
 
   for (const t of ordered) {
-    const pool = poolFor(keyOf(t));
+    const key = keyOf(t);
+    const pool = poolFor(key);
     if (t.direction === "out") {
-      const taken = takeOldest(pool, t.amount);
-      if (carriedSends.has(t.id)) sentLots.set(t.id, { lots: taken, decimals: t.decimals });
+      if (carriedSends.has(t.id)) {
+        const aside = setAside.get(key) ?? { lots: [], amount: 0n };
+        setAside.set(key, aside);
+        for (const lot of takeOldest(pool, (unexplained.get(key) ?? 0n) - aside.amount)) {
+          aside.lots.push(lot);
+          aside.amount += lot.amount;
+        }
+        sentLots.set(t.id, { lots: takeOldest(pool, t.amount), decimals: t.decimals });
+      } else {
+        takeOldest(pool, t.amount);
+      }
       continue;
     }
     const sendId = carries.get(t.id);
@@ -252,7 +274,27 @@ export function replayLots(transfers: Transfer[]): Map<string, Lot[]> {
       : [{ acquiredAt: t.timestamp, amount: t.amount, origin: "transfer" }];
     lots.forEach(lot => insertByDate(pool, lot));
   }
+  for (const [key, aside] of setAside) {
+    aside.lots.forEach(lot => insertByDate(poolFor(key), lot));
+  }
   return pools;
+}
+
+/**
+ * What the open Lots hold beyond the balance (negative when they hold less),
+ * or 0 when the difference is under one part in a billion of the balance,
+ * which is rounding in the balance.
+ */
+function differenceFrom(lots: Lot[], balance: bigint): bigint {
+  const diff = lots.reduce((sum, lot) => sum + lot.amount, 0n) - balance;
+  const magnitude = diff < 0n ? -diff : diff;
+  return magnitude * 1_000_000_000n < balance ? 0n : diff;
+}
+
+/** The units open Lots hold beyond the balance, past its rounding; 0 for none. */
+export function surplusOver(lots: Lot[], balance: bigint): bigint {
+  const diff = differenceFrom(lots, balance);
+  return diff > 0n ? diff : 0n;
 }
 
 /**
@@ -266,11 +308,9 @@ export function squareWithBalance(
   balance: bigint,
 ): { lots: Lot[]; unknownAmount: bigint } {
   const copy = lots.map(lot => ({ ...lot }));
-  const held = copy.reduce((sum, lot) => sum + lot.amount, 0n);
-  const diff = held - balance;
-  const magnitude = diff < 0n ? -diff : diff;
+  const diff = differenceFrom(copy, balance);
 
-  if (magnitude * 1_000_000_000n < balance) return { lots: copy, unknownAmount: 0n };
+  if (diff === 0n) return { lots: copy, unknownAmount: 0n };
   if (diff > 0n) {
     takeOldest(copy, diff);
     return { lots: copy, unknownAmount: 0n };
