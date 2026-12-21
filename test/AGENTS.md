@@ -52,13 +52,13 @@ The test for "is this an exception": _would changing the assertion break a real 
 
 **Concrete pattern per layer:**
 
-| Layer                                             | Mock                                                | Run for real                                                                             |
-| ------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `server/utils`, `server/mappers`, `server/errors` | nothing                                             | the function under test                                                                  |
-| `server/services/`                                | in-memory repos and in-memory Data provider sources | `server/utils`, `server/mappers`, retry logic, the service itself                        |
-| `server/api/<route>.ts`                           | Alchemy / Supabase                                  | the full Nitro request pipeline via `setup()` + `$fetch()` (Session-bound cases: Tier 3) |
-| `app/composables/queries/*`                       | `$fetch` only                                       | TanStack Query, the composable, real `QueryClient`                                       |
-| `app/components/**/*.vue`                         | stub Nuxt UI primitives (third-party)               | component logic, real DOM                                                                |
+| Layer                                             | Mock                                                | Run for real                                                      |
+| ------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------- |
+| `server/utils`, `server/mappers`, `server/errors` | nothing                                             | the function under test                                           |
+| `server/services/`                                | in-memory repos and in-memory Data provider sources | `server/utils`, `server/mappers`, retry logic, the service itself |
+| `server/api/<route>.ts`                           | Alchemy / Supabase                                  | the full Nitro request pipeline via `setup()` + `$fetch()`        |
+| `app/composables/queries/*`                       | `$fetch` only                                       | TanStack Query, the composable, real `QueryClient`                |
+| `app/components/**/*.vue`                         | stub Nuxt UI primitives (third-party)               | component logic, real DOM                                         |
 
 **Carve-out — child components in a parent test.** You may stub a child component inside a parent component's test **if and only if** the child has its own dedicated test. This avoids double-testing the child while keeping the parent test focused.
 
@@ -312,7 +312,7 @@ it("filters out tokens with zero value", () => {
 
 **Tier 3 — underinvested today, should grow:**
 
-- **API route handlers in `server/api/`** using `@nuxt/test-utils` `setup()` + `$fetch()` against a test instance. Catches: validation gaps, auth bypass, error leakage, response-shape drift. _Only `/api/health` and the 401 of `/api/holdings/:address` run through a booted server today; the biggest gap._ A booted test server has no signed-in Session and would call the real Alchemy, so `test/unit/api/holdings.route.test.ts` covers that route's Session and data cases by calling the handler with Nitro's auto-imports stubbed at the Session and runtime-config boundary and Alchemy mocked at `$fetch`. That is a unit test of the handler, not of the request pipeline.
+- **API route handlers in `server/api/`** using `@nuxt/test-utils` `setup()` + `$fetch()` against a test instance. Catches: validation gaps, auth bypass, error leakage, response-shape drift. _Only `/api/health` and `/api/holdings/:address` run through a booted server today; the biggest gap._ A Session-bound case signs in for real through `/api/auth/nonce` and `/api/auth/verify` with a throwaway viem key, and Alchemy is answered at the booted server's global `fetch` by a test-only Nitro plugin passed as `setup({ nuxtConfig: { nitro: { plugins } } })`, which also refuses every other outside host. `test/nuxt/api/holdings.test.ts` and its `holdingsAlchemy.plugin.ts` show both.
 
 **Tier 4 — defer:**
 
@@ -383,7 +383,6 @@ Before committing or merging any new or changed test, walk through these in orde
 - `test/nuxt/**/*.{test,spec}.ts` — Nuxt env (auto-imports, components, composables). Run via `pnpm test:nuxt`.
 - `test/factories/<domain>.ts` — domain-specific factories (when extracted; see §6).
 - `test/nuxt/api/**` — API route tests with `setup()` + `$fetch()` (Tier 3 area; should grow).
-- `test/unit/api/**` — handler tests for the cases a booted server cannot reach, a signed-in Session or Alchemy answers (see Tier 3).
 
 Both run via `pnpm test`. Always run `pnpm type-check` and `pnpm lint` before claiming work done (per [`../AGENTS.md`](../AGENTS.md)).
 
