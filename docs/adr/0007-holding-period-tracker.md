@@ -5,7 +5,7 @@
 
 ## Context
 
-The dashboard shows, for each **Token** in the **Portfolio**, the **Lots** a Wallet holds and the days left until each Lot's **Long-term date**. The Data provider ([ADR-0008](./0008-data-provider-ports.md)) gives transfer history, not purchases: an arrival can be a trade, a plain transfer or units carried over a bridge, and gas fees, rebasing growth and some contract-paid ETH (internal transfers on Arbitrum, Optimism and Base) never appear. A wrong date is worse than no date: a Lot shown long-term too early misleads the person reading it.
+The dashboard shows, for each **Token** in the **Portfolio**, the **Lots** a Wallet holds and the days left until each Lot's **Long-term date**. The Data provider ([ADR-0008](./0008-data-provider-ports.md)) gives transfer history, not purchases: an arrival can be a trade, a plain transfer or units carried over a bridge, and gas fees, rebasing growth and some contract-paid ETH (internal transfers on Arbitrum and Optimism) never appear. A wrong date is worse than no date: a Lot shown long-term too early misleads the person reading it.
 
 Germany (§23 EStG with §§187–188 BGB) and the US (IRS Publication 544) both count the holding period from the day after purchase, so a Lot becomes long-term the day after its anniversary. German guidance (BMF letter of 6 Mar 2025) and US rules (Treas. Reg. §1.1012-1(j)) both allow first-in-first-out per wallet.
 

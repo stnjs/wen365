@@ -19,6 +19,7 @@ const CONCURRENCY = 2;
 const INTERNAL_TRANSFER_NETWORKS: ReadonlySet<NetworkId> = new Set([
   "eth-mainnet",
   "matic-mainnet",
+  "base-mainnet",
 ]);
 const NATIVE_DECIMALS = 18;
 

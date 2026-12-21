@@ -63,7 +63,7 @@ describe("alchemy transfer source", () => {
     const shared = {
       fromBlock: "0x0",
       toBlock: "latest",
-      category: ["external", "erc20"],
+      category: ["external", "internal", "erc20"],
       contractAddresses: [USDC],
       withMetadata: true,
       excludeZeroValue: true,
