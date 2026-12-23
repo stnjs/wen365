@@ -60,16 +60,16 @@ export default defineEventHandler(async (event): Promise<PortfolioDto> => {
 
 Throw the most specific factory from `@server/errors`. Never `new Error(...)`, and never `createError` outside `server/errors/toHttp.ts`.
 
-| Situation                                | Factory                                      | HTTP |
-| ---------------------------------------- | -------------------------------------------- | ---- |
-| Resource doesn't exist                   | `notFound("Wallet", { details })`            | 404  |
-| Not authenticated                        | `unauthorized()`                             | 401  |
-| Authenticated but not allowed            | `forbidden(message)`                         | 403  |
-| Input shape invalid                      | `validation(message, { details })`           | 400  |
-| State not suitable (expired nonce, etc.) | `preconditionFailed(message)`                | 400  |
-| Upstream rate limit                      | `rateLimited()` — usually via `wrapUpstream` | 503  |
-| Upstream failed otherwise                | `upstreamFailed("alchemy", { cause })`       | 502  |
-| Programmer or configuration error        | `internal(message)`                          | 500  |
+| Situation                                                        | Factory                                                       | HTTP |
+| ---------------------------------------------------------------- | ------------------------------------------------------------- | ---- |
+| Resource doesn't exist                                           | `notFound("Wallet", { details })`                             | 404  |
+| Not authenticated                                                | `unauthorized()`                                              | 401  |
+| Authenticated but not allowed                                    | `forbidden(message)`                                          | 403  |
+| Input shape invalid                                              | `validation(message, { details })`                            | 400  |
+| State not suitable (expired nonce, etc.)                         | `preconditionFailed(message)`                                 | 400  |
+| Upstream rate limit, or a caller over a route's own per-IP limit | `rateLimited()` — via `wrapUpstream`, or `limitHoldingsReads` | 503  |
+| Upstream failed otherwise                                        | `upstreamFailed("alchemy", { cause })`                        | 502  |
+| Programmer or configuration error                                | `internal(message)`                                           | 500  |
 
 Status codes come from `kind` in `toHttp.ts`; don't pick them yourself. If a new case truly fits no kind, add the kind and its mapping in the same change.
 
@@ -89,7 +89,7 @@ if (err.statusCode === 429) throw createError({ statusCode: 503 });
 - **External HTTP APIs (Alchemy):** wrap the call with `wrapUpstream("alchemy", () => fetchWithRetry(url, options))`, inside the adapter, as in `server/providers/alchemy/balanceSource.ts`. It turns 429 into `rateLimited` and anything else into `upstreamFailed`.
 - **Supabase:** stays inside the `*.supabase.ts` repo adapters, which check the client's `error` result and throw `upstreamFailed("supabase", { cause })` themselves.
 - Use `fetchWithRetry` / `withRetry` from `server/utils/retryUtils.ts` rather than writing retry loops. `fetchWithRetry` defaults to a 30s timeout and 3 attempts with exponential backoff.
-- A route that fans out to many upstream requests, such as `GET /api/holdings/:address`, counts each read per IP address with `server/utils/rateLimit.ts` after its auth and validation checks, so a read refused earlier uses no allowance; the 11th read in a minute throws `rateLimited` (503) with a `Retry-After` header. Counts live in one server copy's memory.
+- `GET /api/holdings/:address` counts each read per IP address with `server/utils/rateLimit.ts` after its auth and validation checks, so a read refused earlier uses no allowance; the 11th read in a minute throws `rateLimited` (503) with a `Retry-After` header. Counts live in one server copy's memory. The Portfolio route has no such limit yet (ADR-0007).
 - Every pagination or polling loop has a hard cap (see `MAX_PAGES` in `server/providers/alchemy/balanceSource.ts`).
 
 ## Logging

@@ -9,19 +9,29 @@ function limiterAt(clock: { t: number }, limit = 10) {
 }
 
 describe("createRateLimiter", () => {
-  it("allows 10 reads a minute and turns the 11th away with the wait until the oldest leaves", () => {
+  it("allows 10 reads inside a minute", () => {
     const clock = { t: 1_000_000 };
     const limiter = limiterAt(clock);
 
-    const verdicts = Array.from({ length: 11 }, () => {
+    const verdicts = Array.from({ length: 10 }, () => {
       const v = limiter.hit("203.0.113.7");
       clock.t += 1000;
       return v;
     });
 
-    expect(verdicts.slice(0, 10).every(v => v.allowed)).toBe(true);
+    expect(verdicts.every(v => v.allowed)).toBe(true);
+  });
+
+  it("turns the 11th read away with the wait until the oldest read leaves the minute", () => {
+    const clock = { t: 1_000_000 };
+    const limiter = limiterAt(clock);
+    for (let i = 0; i < 10; i++) {
+      limiter.hit("203.0.113.7");
+      clock.t += 1000;
+    }
+
     // 11th read at t0 + 10 s; the first read leaves the window at t0 + 60 s.
-    expect(verdicts[10]).toEqual({ allowed: false, retryAfterMs: 50_000 });
+    expect(limiter.hit("203.0.113.7")).toEqual({ allowed: false, retryAfterMs: 50_000 });
   });
 
   it("counts each IP address alone", () => {
@@ -34,7 +44,7 @@ describe("createRateLimiter", () => {
     expect(limiter.hit("198.51.100.9").allowed).toBe(true);
   });
 
-  it("lets a caller read again once the minute has passed, and a refused read does not extend the wait", () => {
+  it("lets a caller read again once the minute has passed", () => {
     const clock = { t: 0 };
     const limiter = limiterAt(clock, 2);
     limiter.hit("a");
@@ -46,15 +56,29 @@ describe("createRateLimiter", () => {
     expect(limiter.hit("a").allowed).toBe(true);
   });
 
-  it("forgets IP addresses that stopped calling so memory stays bounded", () => {
+  it("does not extend the wait when a read is refused", () => {
     const clock = { t: 0 };
     const limiter = limiterAt(clock, 1);
-    for (let i = 0; i < 1001; i++) limiter.hit(`ip-${i}`);
+    limiter.hit("a");
+
+    clock.t = 30_000;
+    limiter.hit("a");
+    clock.t = 60_000;
+
+    // A refused read at 30 s counted as a hit would still hold the caller back here.
+    expect(limiter.hit("a").allowed).toBe(true);
+  });
+
+  it("keeps a caller refused while other callers' old reads are swept away", () => {
+    const clock = { t: 0 };
+    const limiter = limiterAt(clock, 1);
+    for (let i = 0; i < 1000; i++) limiter.hit(`ip-${i}`);
+
+    // The 1,001st key pushes the map past the sweep size; ip-* are older than a minute by then.
+    clock.t = 100_000;
+    limiter.hit("recent");
 
     clock.t = 120_000;
-    limiter.hit("fresh");
-
-    // ip-0 left the window and was swept, so it is allowed again with one fresh hit.
-    expect(limiter.hit("ip-0").allowed).toBe(true);
+    expect(limiter.hit("recent")).toEqual({ allowed: false, retryAfterMs: 40_000 });
   });
 });
