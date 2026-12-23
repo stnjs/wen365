@@ -27,4 +27,4 @@ We apply ADR-0005's ports-and-adapters shape to Data providers.
 - **Positive**: Services test with `createInMemoryBalanceSource` and need no `$fetch` mock; adapter behaviour (429, malformed pages, page cap, retry) is tested once in the adapter.
 - **Positive**: Portfolio and Snapshot output are unchanged, pinned by a test on recorded pages.
 - **Negative**: One more indirection, and a provider key per Network to keep in sync in the registry.
-- **Neutral**: Further ports (for example transfer history) follow the same shape; none exist yet.
+- **Neutral**: Further ports follow the same shape; `TransferSource` for transfer history was the first ([ADR-0007](./0007-holding-period-tracker.md)).

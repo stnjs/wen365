@@ -1,0 +1,86 @@
+import { privateKeyToAccount } from "viem/accounts";
+import { makeAlchemyToken } from "../../factories/alchemy";
+import { makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTransfers";
+
+/**
+ * A Nitro plugin that only test/nuxt/api/holdings.test.ts loads into its
+ * booted server. It stands in for the network at the server's global fetch,
+ * which Nitro's `$fetch` and viem both call for absolute URLs: Alchemy answers
+ * per signed-in Wallet below, and every other outside call fails as an
+ * unreachable host would. Sign-in still succeeds: when the WalletConnect
+ * signature check cannot be reached, viem recovers the signer from the
+ * signature instead, and the Wallet registration in Supabase never blocks it.
+ */
+
+/** Throwaway keys; each signs in as a Wallet whose Alchemy answers tell one story. */
+export const WALLETS = {
+  /** 1 ETH on Ethereum bought 2024-01-01, 1 ETH on Base with no history, and a dust Token. */
+  mixed: privateKeyToAccount(`0x${"1".padStart(64, "0")}`),
+  /** The same Portfolio; Base's transfer lists never run out of pages. */
+  tooLong: privateKeyToAccount(`0x${"2".padStart(64, "0")}`),
+  /** The same Portfolio; Arbitrum's transfer list answers a malformed page. */
+  failing: privateKeyToAccount(`0x${"3".padStart(64, "0")}`),
+};
+
+const PRICE_AT = "2026-12-20T00:00:00Z";
+const ETH_PRICE = [{ currency: "usd", value: "2000", lastUpdatedAt: PRICE_AT }];
+
+function portfolioPage(address: string) {
+  return {
+    data: {
+      pageKey: null,
+      tokens: [
+        makeAlchemyToken({ address, tokenPrices: ETH_PRICE }),
+        makeAlchemyToken({ address, network: "base-mainnet", tokenPrices: ETH_PRICE }),
+        makeAlchemyToken({
+          address,
+          tokenAddress: "0x00000000000000000000000000000000000000dd",
+          tokenMetadata: { symbol: "DUST", decimals: 18, name: "Dust", logo: null },
+          tokenPrices: [{ currency: "usd", value: "0.1", lastUpdatedAt: PRICE_AT }],
+        }),
+      ],
+    },
+  };
+}
+
+function transfersAnswer(network: string, params: Record<string, string | undefined>) {
+  const address = (params.toAddress ?? params.fromAddress ?? "").toLowerCase();
+  if (address === WALLETS.mixed.address.toLowerCase()) {
+    return network === "eth-mainnet" && params.toAddress
+      ? transfersPage([
+          makeAlchemyTransfer({
+            to: address,
+            metadata: { blockTimestamp: "2024-01-01T00:00:00.000Z" },
+          }),
+        ])
+      : transfersPage([]);
+  }
+  if (address === WALLETS.tooLong.address.toLowerCase() && network === "base-mainnet") {
+    return transfersPage([makeAlchemyTransfer({ to: address })], "more");
+  }
+  if (address === WALLETS.failing.address.toLowerCase() && network === "arb-mainnet") {
+    return { jsonrpc: "2.0", id: 1, result: { transfers: "broken" } };
+  }
+  return transfersPage([]);
+}
+
+function alchemyAnswer(url: URL, body: Record<string, unknown>): unknown {
+  if (url.hostname === "api.g.alchemy.com") {
+    const [owner] = body.addresses as { address: string }[];
+    return portfolioPage(owner?.address.toLowerCase() ?? "");
+  }
+  const network = url.hostname.split(".")[0] ?? "";
+  const [params] = body.params as Record<string, string | undefined>[];
+  return transfersAnswer(network, params ?? {});
+}
+
+export default function holdingsAlchemyStub(): void {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    if (url.hostname.endsWith(".alchemy.com")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      return Response.json(alchemyAnswer(url, body));
+    }
+    throw new TypeError(`fetch failed: ${url.hostname} is unreachable in route tests`);
+  }) as typeof fetch;
+}

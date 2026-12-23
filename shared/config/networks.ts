@@ -4,12 +4,15 @@ import type { TokenMetadataDto } from "#shared/types/TokenMetadataDto";
  * Single source of truth for the EVM Networks supported by Wen365.
  * Adding a chain means appending to NETWORKS *and* adding the matching
  * viem chain to APP_KIT_CHAIN_BY_ID in app/config/wagmi.ts. See ADR-0006.
+ * Then rerun `pnpm known-tokens`, so the known-Token list covers it (ADR-0007).
  */
 export interface Network {
   /** Slug Alchemy uses; the registry key and `NetworkId`. Equals `providerSlugs.alchemy`. */
   alchemySlug: string;
   /** How each Data provider names this Network. See ADR-0008. */
   providerSlugs: { alchemy: string };
+  /** CoinGecko's asset platform id, from which `pnpm known-tokens` writes the known-Token list. */
+  coingeckoPlatform: string;
   /** EIP-155 chain ID — the bridge to viem/wagmi */
   chainId: number;
   displayName: string;
@@ -33,6 +36,7 @@ export const NETWORKS = [
   {
     alchemySlug: "eth-mainnet",
     providerSlugs: { alchemy: "eth-mainnet" },
+    coingeckoPlatform: "ethereum",
     chainId: 1,
     displayName: "Ethereum",
     shortName: "ETH",
@@ -42,6 +46,7 @@ export const NETWORKS = [
   {
     alchemySlug: "base-mainnet",
     providerSlugs: { alchemy: "base-mainnet" },
+    coingeckoPlatform: "base",
     chainId: 8453,
     displayName: "Base",
     shortName: "BASE",
@@ -51,6 +56,7 @@ export const NETWORKS = [
   {
     alchemySlug: "arb-mainnet",
     providerSlugs: { alchemy: "arb-mainnet" },
+    coingeckoPlatform: "arbitrum-one",
     chainId: 42161,
     displayName: "Arbitrum",
     shortName: "ARB",
@@ -60,6 +66,7 @@ export const NETWORKS = [
   {
     alchemySlug: "opt-mainnet",
     providerSlugs: { alchemy: "opt-mainnet" },
+    coingeckoPlatform: "optimistic-ethereum",
     chainId: 10,
     displayName: "Optimism",
     shortName: "OP",
@@ -69,6 +76,7 @@ export const NETWORKS = [
   {
     alchemySlug: "matic-mainnet",
     providerSlugs: { alchemy: "matic-mainnet" },
+    coingeckoPlatform: "polygon-pos",
     chainId: 137,
     displayName: "Polygon",
     shortName: "POL",

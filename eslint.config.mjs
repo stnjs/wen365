@@ -67,7 +67,7 @@ export default withNuxt(
             {
               group: ALCHEMY_ADAPTER_IMPORTS,
               message:
-                "Import the BalanceSource port from @server/providers instead; only the Alchemy adapter and providersFromEvent may import Alchemy code (ADR-0008).",
+                "Import the Data provider ports from @server/providers instead; only the Alchemy adapter and providersFromEvent may import Alchemy code (ADR-0008).",
             },
           ],
         },

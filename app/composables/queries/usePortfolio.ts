@@ -12,7 +12,10 @@ export const usePortfolio = (
     queryKey: ["portfolio", isDemo, walletAddress],
     queryFn: () => {
       if (isDemo.value) return Promise.resolve(DEMO_PORTFOLIO);
-      return $fetch(`/api/portfolio/${walletAddress.value}`);
+      // A plain string URL: matching a template-literal URL against Nitro's typed
+      // routes exceeds TypeScript's comparison depth (TS2321) as routes grow.
+      const url: string = `/api/portfolio/${walletAddress.value}`;
+      return $fetch<PortfolioDto>(url);
     },
     enabled: computed<boolean>(() => isDemo.value || !!walletAddress.value),
   });

@@ -118,6 +118,31 @@ describe("toHttp", () => {
     expect(errorSpy).toHaveBeenCalledTimes(2);
   });
 
+  // Intent: a review finding — a failed Alchemy fetch names its URL, which
+  // holds the API key, and the cause was logged as it came.
+  it("logs a failed fetch's URL without its path, where the API key sits", () => {
+    const errorSpy = vi.spyOn(console, "error");
+    const fetchError = Object.assign(
+      new Error(
+        '[POST] "https://eth-mainnet.g.alchemy.com/v2/k3yW1thS3cret": 500 Internal Server Error',
+      ),
+      { name: "FetchError" },
+    );
+
+    captureHttp(upstreamFailed("alchemy", { cause: fetchError }));
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        cause: {
+          name: "FetchError",
+          message:
+            '[POST] "https://eth-mainnet.g.alchemy.com/[redacted]": 500 Internal Server Error',
+        },
+      }),
+    );
+  });
+
   it("logs validation/notFound/etc. at warn level", () => {
     const warnSpy = vi.spyOn(console, "warn");
     captureHttp(notFound("Wallet"));

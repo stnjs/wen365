@@ -6,22 +6,22 @@ Three ADRs shape this directory. Read them before writing server code:
 
 - [ADR-0004](../docs/adr/0004-domain-error-taxonomy.md) — every throw below the HTTP edge is a `DomainError`. Handlers catch once and call `toHttp(err, event)`.
 - [ADR-0005](../docs/adr/0005-repository-pattern-for-persistence.md) — services take `WalletRepo` / `SnapshotRepo` parameters, never `H3Event` or `SupabaseClient`. Handlers build repos with `reposFromEvent(event)`.
-- [ADR-0008](../docs/adr/0008-data-provider-ports.md) — services read balances through a `BalanceSource`, never Alchemy directly. Handlers build it with `providersFromEvent(event)`.
+- [ADR-0008](../docs/adr/0008-data-provider-ports.md) — services read balances through a `BalanceSource` and transfer history through a `TransferSource`, never Alchemy directly. Handlers build both with `providersFromEvent(event)`. [ADR-0007](../docs/adr/0007-holding-period-tracker.md) covers how transfers become Lots.
 
 ## Layers
 
-| Directory           | Role                                                                                                           |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `server/api/`       | HTTP edge. Auth, validation, build repos, call services, `toHttp` on failure.                                  |
-| `server/services/`  | Business logic and orchestration. Takes repo interfaces, never sees `H3Event`.                                 |
-| `server/repos/`     | Persistence. Supabase adapters plus in-memory adapters for tests.                                              |
-| `server/providers/` | Data provider ports and adapters: `BalanceSource`, `alchemy/`, in-memory source, `providersFromEvent`.         |
-| `server/errors/`    | `DomainError` factories, `toHttp`, `wrapUpstream`.                                                             |
-| `server/mappers/`   | Pure functions turning Alchemy shapes into DTOs from `shared/types/`.                                          |
-| `server/utils/`     | Validation, retry, logging, formatting helpers.                                                                |
-| `server/config/`    | Active Network set, derived from the shared registry and narrowed by `SUPPORTED_NETWORKS` (ADR-0006).          |
-| `server/constants/` | Static data such as the blacklisted-Token list.                                                                |
-| `server/types/`     | Server-only types and Zod schemas (Alchemy response shapes live in `server/providers/alchemy/`, see ADR-0008). |
+| Directory           | Role                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `server/api/`       | HTTP edge. Auth, validation, build repos, call services, `toHttp` on failure.                                             |
+| `server/services/`  | Business logic and orchestration. Takes repo interfaces, never sees `H3Event`.                                            |
+| `server/repos/`     | Persistence. Supabase adapters plus in-memory adapters for tests.                                                         |
+| `server/providers/` | Data provider ports and adapters: `BalanceSource`, `TransferSource`, `alchemy/`, in-memory sources, `providersFromEvent`. |
+| `server/errors/`    | `DomainError` factories, `toHttp`, `wrapUpstream`.                                                                        |
+| `server/mappers/`   | Pure functions turning Alchemy shapes into DTOs from `shared/types/`.                                                     |
+| `server/utils/`     | Validation, retry, logging, formatting helpers.                                                                           |
+| `server/config/`    | Active Network set, derived from the shared registry and narrowed by `SUPPORTED_NETWORKS` (ADR-0006).                     |
+| `server/constants/` | Static data: the blacklisted-Token list and the known-Token list, which `pnpm known-tokens` writes (ADR-0007).            |
+| `server/types/`     | Server-only types and Zod schemas (Alchemy response shapes live in `server/providers/alchemy/`, see ADR-0008).            |
 
 ## Handler shape
 
@@ -60,16 +60,16 @@ export default defineEventHandler(async (event): Promise<PortfolioDto> => {
 
 Throw the most specific factory from `@server/errors`. Never `new Error(...)`, and never `createError` outside `server/errors/toHttp.ts`.
 
-| Situation                                | Factory                                      | HTTP |
-| ---------------------------------------- | -------------------------------------------- | ---- |
-| Resource doesn't exist                   | `notFound("Wallet", { details })`            | 404  |
-| Not authenticated                        | `unauthorized()`                             | 401  |
-| Authenticated but not allowed            | `forbidden(message)`                         | 403  |
-| Input shape invalid                      | `validation(message, { details })`           | 400  |
-| State not suitable (expired nonce, etc.) | `preconditionFailed(message)`                | 400  |
-| Upstream rate limit                      | `rateLimited()` — usually via `wrapUpstream` | 503  |
-| Upstream failed otherwise                | `upstreamFailed("alchemy", { cause })`       | 502  |
-| Programmer or configuration error        | `internal(message)`                          | 500  |
+| Situation                                                        | Factory                                                       | HTTP |
+| ---------------------------------------------------------------- | ------------------------------------------------------------- | ---- |
+| Resource doesn't exist                                           | `notFound("Wallet", { details })`                             | 404  |
+| Not authenticated                                                | `unauthorized()`                                              | 401  |
+| Authenticated but not allowed                                    | `forbidden(message)`                                          | 403  |
+| Input shape invalid                                              | `validation(message, { details })`                            | 400  |
+| State not suitable (expired nonce, etc.)                         | `preconditionFailed(message)`                                 | 400  |
+| Upstream rate limit, or a caller over a route's own per-IP limit | `rateLimited()` — via `wrapUpstream`, or `limitHoldingsReads` | 503  |
+| Upstream failed otherwise                                        | `upstreamFailed("alchemy", { cause })`                        | 502  |
+| Programmer or configuration error                                | `internal(message)`                                           | 500  |
 
 Status codes come from `kind` in `toHttp.ts`; don't pick them yourself. If a new case truly fits no kind, add the kind and its mapping in the same change.
 
@@ -89,6 +89,7 @@ if (err.statusCode === 429) throw createError({ statusCode: 503 });
 - **External HTTP APIs (Alchemy):** wrap the call with `wrapUpstream("alchemy", () => fetchWithRetry(url, options))`, inside the adapter, as in `server/providers/alchemy/balanceSource.ts`. It turns 429 into `rateLimited` and anything else into `upstreamFailed`.
 - **Supabase:** stays inside the `*.supabase.ts` repo adapters, which check the client's `error` result and throw `upstreamFailed("supabase", { cause })` themselves.
 - Use `fetchWithRetry` / `withRetry` from `server/utils/retryUtils.ts` rather than writing retry loops. `fetchWithRetry` defaults to a 30s timeout and 3 attempts with exponential backoff.
+- `GET /api/holdings/:address` counts each read per IP address with `server/utils/rateLimit.ts` after its auth and validation checks, so a read refused earlier uses no allowance; the 11th read in a minute throws `rateLimited` (503) with a `Retry-After` header. Counts live in one server copy's memory. The Portfolio route has no such limit yet (ADR-0007).
 - Every pagination or polling loop has a hard cap (see `MAX_PAGES` in `server/providers/alchemy/balanceSource.ts`).
 
 ## Logging
@@ -100,12 +101,12 @@ logWarn("24h delta unavailable", { walletAddress, kind: err.kind, message: err.m
 ```
 
 - Never log API keys, session secrets, signatures, or full upstream payloads.
-- `toHttp` already logs every DomainError with its path, kind, message, and cause. Only log before `toHttp` when you have context it lacks.
+- `toHttp` already logs every DomainError with its path, kind, message, and cause, keeping only the scheme and host of any URL in the cause's message, since a failed fetch names its URL and Alchemy's holds the key. Only log before `toHttp` when you have context it lacks.
 - For multi-step flows, generate a `requestId` with `crypto.randomUUID()` and put it in every log context so the steps can be correlated. `server/api/auth/verify.post.ts` shows both patterns.
 
 ## Data rules
 
-- Keep Alchemy-shaped types and their parsing inside `server/providers/alchemy/`; only that folder and `providersFromEvent` may import it (ESLint enforces this). Adapters return DTOs from `shared/types/` (ADR-0003, ADR-0008).
+- Keep Alchemy-shaped types and their parsing inside `server/providers/alchemy/`; only that folder and `providersFromEvent` may import it (ESLint enforces this). Adapters return provider-neutral types: DTOs from `shared/types/` when the client sees them, or the port's own server-only types, such as `TransferHistory` in `server/providers/transferSource.ts`, when only services do (ADR-0003, ADR-0008).
 - Mappers are pure functions. Network I/O belongs in provider adapters and repos (plus the retry, logging, and Supabase-client helpers in `server/utils/`).
 - Services are tested with `createInMemoryWalletRepo()` / `createInMemorySnapshotRepo()` — keep them free of `H3Event` so that stays possible.
 
@@ -115,5 +116,6 @@ logWarn("24h delta unavailable", { walletAddress, kind: err.kind, message: err.m
 - `server/services/snapshot.service.ts` — service taking repo parameters, `compute24hDelta` degradation
 - `server/providers/alchemy/balanceSource.ts` — upstream wrapping, retry, page cap
 - `server/repos/` — repo interfaces with Supabase and in-memory adapters
-- `server/providers/` — `BalanceSource` port, Alchemy adapter, in-memory source
+- `server/providers/` — `BalanceSource` and `TransferSource` ports, Alchemy adapters, in-memory sources
+- `server/utils/fifo.ts` — pure, bigint FIFO replay of transfers into Lots
 - `server/mappers/portfolio.mapper.ts` — mapper pattern

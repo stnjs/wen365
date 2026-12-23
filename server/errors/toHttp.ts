@@ -37,8 +37,24 @@ const SAFE_MESSAGE_BY_KIND: Record<DomainErrorKind, string> = {
  */
 const ERROR_LEVEL_KINDS: ReadonlySet<DomainErrorKind> = new Set(["internal", "upstreamFailed"]);
 
+/** A URL in a message: its scheme and host, then any user info, path or query. */
+const URL_IN_MESSAGE = /(https?:\/\/)(?:[^\s"'/@]*@)?([^\s"'/?#]+)([^\s"']*)/g;
+
+/**
+ * A failed fetch names its URL in the message, and Data providers put API
+ * keys in the path (Alchemy) or the query, so a logged URL keeps only its
+ * scheme and host.
+ */
+function withoutUrlSecrets(message: string): string {
+  return message.replace(URL_IN_MESSAGE, (_url, scheme: string, host: string, rest: string) =>
+    rest ? `${scheme}${host}/[redacted]` : `${scheme}${host}`,
+  );
+}
+
 function causeSummary(cause: unknown): unknown {
-  if (cause instanceof Error) return { name: cause.name, message: cause.message };
+  if (cause instanceof Error) {
+    return { name: cause.name, message: withoutUrlSecrets(cause.message) };
+  }
   return cause;
 }
 

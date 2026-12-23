@@ -29,7 +29,7 @@ A persisted row in `portfolio_snapshots` recording a Wallet's total Portfolio va
 _Avoid_: history entry, record, checkpoint (the table name is the noun).
 
 **Network**:
-A supported EVM chain, identified by a registry slug (e.g. `eth-mainnet`, `base-mainnet`) that each Data provider may name differently. The single source of truth is the shared `Network` registry at [`shared/config/networks.ts`](./shared/config/networks.ts) — every other consumer (server `SUPPORTED_NETWORKS`, wagmi `networks`, `NetworkId` type, landing page count) derives from it.
+A supported EVM chain, identified by a registry slug (e.g. `eth-mainnet`, `base-mainnet`) that each Data provider may name differently. The single source of truth is the shared `Network` registry at [`shared/config/networks.ts`](./shared/config/networks.ts) — every other consumer (server `SUPPORTED_NETWORKS`, wagmi `networks`, `NetworkId` type, landing page count, the known-Token list's script) derives from it.
 _Avoid_: chain, blockchain (`chainId` is fine when referring specifically to the EIP-155 integer).
 
 **Data provider**:
@@ -40,6 +40,26 @@ _Avoid_: API, vendor, upstream (fine when describing a failure, not the entity).
 The port through which services read a Wallet's live Tokens from the current Data provider; the in-memory adapter replaces it in tests.
 _Avoid_: balance service, fetcher.
 
+**Transfer source**:
+The port through which services read a Wallet's arrivals and sends of Tokens from the current Data provider; the in-memory adapter replaces it in tests.
+_Avoid_: transaction history, activity feed.
+
+**Lot**:
+Units of one Token on one Network that arrived together and share a purchase date, replayed first-in-first-out from transfer history. A Lot whose units the history cannot explain has its date unknown. See [ADR-0007](./docs/adr/0007-holding-period-tracker.md).
+_Avoid_: position, tranche, batch, holding.
+
+**Holding period**:
+The time a Lot has been held since its purchase date.
+_Avoid_: age, holding time.
+
+**Long-term date**:
+The first calendar date on which a Lot counts as held long-term: the same date one year after purchase, plus one day, in the browser's time zone.
+_Avoid_: tax-free date, maturity date, unlock date.
+
+**Known-Token list**:
+The committed contracts of CoinGecko's top coins on each Network, written by `pnpm known-tokens`, so a held Token's transfers are also read on Networks it has left. See [ADR-0007](./docs/adr/0007-holding-period-tracker.md).
+_Avoid_: token list, allowlist, whitelist.
+
 ## Relationships
 
 - A **Session** authenticates exactly one **Wallet Address** on exactly one **Network**.
@@ -47,6 +67,7 @@ _Avoid_: balance service, fetcher.
 - A **Portfolio** is always computed for one **Wallet Address** across many **Networks**.
 - A **Snapshot** contains a frozen list of **Tokens** at the time it was taken; a **Portfolio** contains the current list.
 - Every **Token** belongs to exactly one **Network**.
+- A **Token** in a **Portfolio** has zero or more **Lots**; each **Lot** has one **Long-term date**, unless its date is unknown.
 
 ## Example dialogue
 

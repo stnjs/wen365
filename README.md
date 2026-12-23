@@ -34,7 +34,7 @@ This is a personal project — my playground for trying new tools, AI coding wor
 
 If you're a recruiter or reviewer, the things probably worth your time are:
 
-- **The ADRs in [`docs/adr/`](./docs/adr/)** — short, dated records of the six architectural decisions that shape the codebase (CSR-only, TanStack Query for remote state, DTO contracts at the boundary, domain error taxonomy, repository pattern, and the shared Network registry).
+- **The ADRs in [`docs/adr/`](./docs/adr/)** — short, dated records of the architectural decisions that shape the codebase (CSR-only, TanStack Query for remote state, DTO contracts at the boundary, domain error taxonomy, repository pattern, the shared Network registry, the holding-period tracker, and Data providers behind ports).
 - **[`CONTEXT.md`](./CONTEXT.md)** — the project's domain vocabulary. Code, commits, and conversations all use the same six nouns.
 - **[`AGENTS.md`](./AGENTS.md)** — the entry point for AI coding agents (Claude Code, Codex, Cursor, Copilot), with per-area guides in [`server/`](./server/AGENTS.md), [`app/`](./app/AGENTS.md), and [`test/`](./test/AGENTS.md). Doubles as a fast onboarding doc for a human.
 
@@ -70,13 +70,15 @@ app/                          Client (Nuxt 4 / Vue 3)
 server/                       Server (Nitro)
 ├── api/auth/                 SIWE: nonce, verify, session, signout
 ├── api/portfolio/            Live portfolio + snapshot history
+├── api/holdings/             FIFO Lots per Token (see ADR-0007)
 ├── api/cron/                 Daily snapshot job (Vercel Cron)
 ├── api/health.get.ts         Health probe (reads version from package.json)
 ├── repos/                    Repository pattern over Supabase (see ADR-0005)
-├── providers/                Data provider ports and the Alchemy adapter (see ADR-0008)
-├── services/                 Business logic (portfolio, snapshot)
+├── providers/                Data provider ports (balances, transfers) and the Alchemy adapter (see ADR-0008)
+├── services/                 Business logic (portfolio, snapshot, Lots)
 ├── mappers/                  Alchemy → DTO translation (see ADR-0003)
 ├── errors/                   Domain error taxonomy + HTTP edge (see ADR-0004)
+├── constants/                Token blocklist and the known-Token list (see ADR-0007)
 └── utils/                    Validation, retry, structured logging
 
 shared/                       Shared between client and server
@@ -102,7 +104,8 @@ test/
 1. `GET /api/portfolio/:address` paginates Alchemy across the five active chains, deduplicates, enriches native-token metadata, drops sub-$0.50 dust, and returns a Zod-validated `PortfolioDto`.
 2. `GET /api/cron/snapshot` runs once a day (Vercel Cron, `0 0 * * *`) and persists each Wallet's current `PortfolioDto` as a row in Supabase's `portfolio_snapshots`.
 3. `GET /api/portfolio/:address/history?days=N` reads those rows back and returns the value-over-time series for the chart.
-4. The client uses TanStack Query to cache, refetch, and dedupe — no Pinia store for remote data (ADR-0002).
+4. `GET /api/holdings/:address` reads each Network's transfer history for the Portfolio's Tokens and their known-Token list contracts on other Networks (Alchemy Transfers API, at most 10 pages per list), replays it into FIFO Lots per Token per Network, carries dates across a bridge when a send and an arrival match, and squares the Lots with the live balance. One IP address may read it 10 times a minute; the next read answers 503. Nothing is stored (ADR-0007).
+5. The client uses TanStack Query to cache, refetch, and dedupe — no Pinia store for remote data (ADR-0002).
 
 ## Running locally
 
@@ -151,6 +154,7 @@ pnpm test:nuxt    # Nuxt-env tests only
 pnpm lint         # ESLint
 pnpm type-check   # vue-tsc strict check
 pnpm format       # Prettier
+pnpm known-tokens # Rewrite the known-Token list from CoinGecko, then review the diff
 ```
 
 ## Testing
