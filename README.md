@@ -104,7 +104,7 @@ test/
 1. `GET /api/portfolio/:address` paginates Alchemy across the five active chains, deduplicates, enriches native-token metadata, drops sub-$0.50 dust, and returns a Zod-validated `PortfolioDto`.
 2. `GET /api/cron/snapshot` runs once a day (Vercel Cron, `0 0 * * *`) and persists each Wallet's current `PortfolioDto` as a row in Supabase's `portfolio_snapshots`.
 3. `GET /api/portfolio/:address/history?days=N` reads those rows back and returns the value-over-time series for the chart.
-4. `GET /api/holdings/:address` reads each Network's transfer history for the Portfolio's Tokens and their known-Token list contracts on other Networks (Alchemy Transfers API, at most 10 pages per list), replays it into FIFO Lots per Token per Network, carries dates across a bridge when a send and an arrival match, and squares the Lots with the live balance. Nothing is stored (ADR-0007).
+4. `GET /api/holdings/:address` reads each Network's transfer history for the Portfolio's Tokens and their known-Token list contracts on other Networks (Alchemy Transfers API, at most 10 pages per list), replays it into FIFO Lots per Token per Network, carries dates across a bridge when a send and an arrival match, and squares the Lots with the live balance. One IP address may read it 10 times a minute; the next read answers 503. Nothing is stored (ADR-0007).
 5. The client uses TanStack Query to cache, refetch, and dedupe — no Pinia store for remote data (ADR-0002).
 
 ## Running locally

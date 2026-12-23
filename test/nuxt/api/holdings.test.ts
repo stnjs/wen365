@@ -130,4 +130,37 @@ describe("GET /api/holdings/:address", () => {
     expect(res.status).toBe(502);
     expect(await res.json()).not.toHaveProperty("tokens");
   });
+
+  it("answers 503 to the 11th read in a minute from one IP address and keeps serving another", async () => {
+    const cookie = await signIn(WALLETS.mixed);
+    const read = (ip: string) =>
+      fetch(`/api/holdings/${WALLETS.mixed.address}`, {
+        headers: { cookie, "x-forwarded-for": ip },
+      });
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) statuses.push((await read("203.0.113.7")).status);
+    const refused = await read("203.0.113.7");
+    const other = await read("198.51.100.9");
+
+    expect(statuses).toEqual([...Array(10).fill(200), 503]);
+    expect(refused.status).toBe(503);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(await refused.json()).toMatchObject({ data: { hint: "try again shortly" } });
+    expect(other.status).toBe(200);
+  });
+
+  it("does not count reads refused with 403 or 400 against the allowance", async () => {
+    const cookie = await signIn(WALLETS.mixed);
+    const read = (address: string) =>
+      fetch(`/api/holdings/${address}`, {
+        headers: { cookie, "x-forwarded-for": "192.0.2.55" },
+      });
+
+    for (let i = 0; i < 12; i++) await read(WALLETS.failing.address);
+    for (let i = 0; i < 12; i++) await read("0x123");
+    const res = await read(WALLETS.mixed.address);
+
+    expect(res.status).toBe(200);
+  });
 });

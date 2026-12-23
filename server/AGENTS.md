@@ -89,6 +89,7 @@ if (err.statusCode === 429) throw createError({ statusCode: 503 });
 - **External HTTP APIs (Alchemy):** wrap the call with `wrapUpstream("alchemy", () => fetchWithRetry(url, options))`, inside the adapter, as in `server/providers/alchemy/balanceSource.ts`. It turns 429 into `rateLimited` and anything else into `upstreamFailed`.
 - **Supabase:** stays inside the `*.supabase.ts` repo adapters, which check the client's `error` result and throw `upstreamFailed("supabase", { cause })` themselves.
 - Use `fetchWithRetry` / `withRetry` from `server/utils/retryUtils.ts` rather than writing retry loops. `fetchWithRetry` defaults to a 30s timeout and 3 attempts with exponential backoff.
+- A route that fans out to many upstream requests, such as `GET /api/holdings/:address`, counts each read per IP address with `server/utils/rateLimit.ts` after its auth and validation checks, so a read refused earlier uses no allowance; the 11th read in a minute throws `rateLimited` (503) with a `Retry-After` header. Counts live in one server copy's memory.
 - Every pagination or polling loop has a hard cap (see `MAX_PAGES` in `server/providers/alchemy/balanceSource.ts`).
 
 ## Logging

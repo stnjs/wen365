@@ -5,19 +5,20 @@ path: full
 
 ## Contract
 
-| AC   | Result      | Pattern                    |
-| ---- | ----------- | -------------------------- |
-| AC-1 | delivered   |                            |
-| AC-2 | delivered   |                            |
-| AC-3 | delivered   |                            |
-| AC-4 | delivered   |                            |
-| AC-5 | amended     |                            |
-| AC-6 | substituted | `verify-layer-substituted` |
-| AC-7 | amended     |                            |
-| AC-8 | amended     |                            |
+| AC   | Result    | Pattern |
+| ---- | --------- | ------- |
+| AC-1 | amended   |         |
+| AC-2 | delivered |         |
+| AC-3 | delivered |         |
+| AC-4 | amended   |         |
+| AC-5 | amended   |         |
+| AC-6 | amended   |         |
+| AC-7 | amended   |         |
+| AC-8 | amended   |         |
 
 ## Added
 
+- `GET /api/holdings/:address` limits one IP address to 10 reads a minute, found by CodeRabbit as an unbounded Alchemy spend and approved by the human → `underspecified-criterion`
 - `usePortfolio.ts` and `usePortfolioHistory.ts` type the URL as a plain `string` to get past TS2321 in typed `$fetch` → `undocumented-tooling-quirk`
 - `holdingPeriod.ts` keeps the date rule in a table keyed by purchase date, from the plan and ADR-0007 → `plan-detail-missed`
 - the Alchemy transfer source drops self-transfers → `contract-misses-edge-case`

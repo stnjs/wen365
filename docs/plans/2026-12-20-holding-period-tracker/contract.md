@@ -2,7 +2,7 @@
 title: Holding-period tracker with FIFO lots per Token
 type: feat
 status: approved
-approved: 2026-12-20
+approved: 2026-12-23
 issue:
 ---
 
@@ -47,3 +47,7 @@ A person connected with their Wallet sees, for every Token in their Portfolio, w
 - 2026-12-20 — AC-5: beside the Portfolio's Tokens, each Network's read also asks for the contracts the known-Token list gives there for every held Token on that list; `pnpm known-tokens` writes the list from CoinGecko's top coins by market value, and a Token that only copies a listed symbol never reads them. Verify: test — a service test where a whole-balance USDC bridge to Arbitrum keeps its Ethereum purchase date and a look-alike USDC is dated on arrival, and a script test on trimmed CoinGecko answers — chosen in review, so a bridge that moves a Token's whole balance keeps its purchase dates.
 - 2026-12-20 — AC-8: ADR-0007, `CONTEXT.md`, the README and `server/AGENTS.md` also describe the known-Token list, its script, and that a Token off the list still restarts after a whole-balance bridge — the same review decision.
 - 2026-12-20 — AC-7: moved out of this contract, with the demo data AC-8 names, into the dashboard card's own contract for a later pull request; this one ships the endpoint, and the dashboard keeps its "Coming soon" card and the README its "next" wording until then — the human chose to land the backend first.
+- 2026-12-23 — AC-1: the purchase date shown in the reader's time zone lands with the dashboard card's own contract; this pull request returns the UTC instant it is drawn from, and the date rule's unit tests stay here — the human chose to land the backend first.
+- 2026-12-23 — AC-4: the "bridge" and "transfer" labels land with the dashboard card; this pull request returns each Lot's origin, which the card draws — the same split.
+- 2026-12-23 — AC-6: the endpoint tests run through the booted Nitro server with the real Alchemy adapter, a real sign-in, and a test-only Nitro plugin that answers Alchemy's requests at the server's fetch in place of in-memory sources, which shows more than in-memory sources would. A signed-in caller's IP address may also read the endpoint at most 10 times a minute; the 11th read answers 503 and a `Retry-After` header, counted per server copy in memory, and reads refused with 400 or 403 do not count — the human asked for a limit on the endpoint ("yes we can limit the holdings endpoint"). Verify: test — a booted test of the 11th read, a second IP address and uncounted refusals, and limiter unit tests.
+- 2026-12-23 — AC-8: the demo data moves with the dashboard card, separate from the AC-7 entry above that moved the card itself; the documents also describe the per-IP limit.
