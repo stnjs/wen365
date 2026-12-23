@@ -231,11 +231,13 @@ export function replayLots(
     .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
   const carries = matchCarries(timed);
   // Dropping a cycle's carries dates those arrivals on arrival, which errs
-  // late; removing them can free other carries, so repeat until none is left.
+  // late. One pass marks an arrival on every cycle, and removing carries adds
+  // no cycle; the steps are worked out again because the first pass broke each
+  // cycle at an arbitrary point.
   let { steps, cyclic } = sameInstantSteps(timed, carries);
-  while (cyclic.size > 0) {
+  if (cyclic.size > 0) {
     cyclic.forEach(id => carries.delete(id));
-    ({ steps, cyclic } = sameInstantSteps(timed, carries));
+    steps = sameInstantSteps(timed, carries).steps;
   }
   const carriedSends = new Set(carries.values());
 

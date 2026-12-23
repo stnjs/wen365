@@ -42,6 +42,7 @@ path: full
 - @coderabbitai `server/utils/fifo.ts:131` carried Lots were rescaled one by one, so fractions lost across decimals became a transfer-dated remainder → `per-item-rounding`
 - @coderabbitai `server/utils/fifo.ts:154` a send in the same block as a carried arrival ran before the carry and spent the newer Lot → `unchecked-tie-order`
 - @coderabbitai `server/utils/fifo.ts:179` an onward bridge in the same second as the hop before replayed its send before the carried arrival, so it carried the oldest Lot's date → `unchecked-tie-order`
+- @coderabbitai `server/utils/fifo.ts:186` two Networks bridging to each other in one second were ordered by an arbitrary pick, which dated one Network's Lot earlier than the other order would → `unchecked-tie-order`
 - @coderabbitai `test/nuxt/api/holdings.test.ts:6` five of six route cases called the handler instead of the booted Nitro pipeline the criterion names → `verify-layer-substituted`
 - @coderabbitai `server/services/lots.service.ts:60` a bridge carried dates before the gas its Network's history misses was set aside, so a carried date could be early → `contract-misses-edge-case`
 - @coderabbitai `server/services/lots.service.ts:114` the balance was read before the transfer history, so a send landing between the two reads hid gas from the set-aside and dated part of a bridge early → `reads-from-different-moments`
@@ -77,7 +78,6 @@ path: full
 - `fifo.ts` and ADR-0007 said each bridge sets aside that many units, though each pool is topped up to that many across its bridges → `inaccurate-comment`
 - after a second balance read, squaring still used the first read and kept the gas set aside for a bridge with its early date on the sending Network → `reads-from-different-moments`
 - no test read a second balance higher than the first, so taking the later read instead of the lower one went unnoticed → `test-asserts-too-little`
-- two Networks bridging to each other in one second were ordered by an arbitrary pick, which dated one Network's Lot earlier than the other order would → `unchecked-tie-order`
 
 ## Friction
 

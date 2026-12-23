@@ -56,7 +56,7 @@ const holdingsLimiter = createRateLimiter({
 /**
  * Counts one holdings read against the caller's IP address and throws a
  * `rateLimited` DomainError (HTTP 503) past 10 reads a minute. Each read costs
- * up to 100 Alchemy requests, so a script with throwaway Wallets could spend
+ * up to 100 transfer-page requests plus the Portfolio reads and retries, so a script with throwaway Wallets could spend
  * the allowance the Portfolio and Snapshots share.
  *
  * The first `x-forwarded-for` entry is used because the host's proxy sets it;
