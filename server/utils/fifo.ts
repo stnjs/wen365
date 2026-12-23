@@ -234,9 +234,10 @@ export function replayLots(
   // late. One pass marks an arrival on every cycle, and removing carries adds
   // no cycle; the steps are worked out again because the first pass broke each
   // cycle at an arbitrary point.
-  let { steps, cyclic } = sameInstantSteps(timed, carries);
-  if (cyclic.size > 0) {
-    cyclic.forEach(id => carries.delete(id));
+  const first = sameInstantSteps(timed, carries);
+  let steps = first.steps;
+  if (first.cyclic.size > 0) {
+    first.cyclic.forEach(id => carries.delete(id));
     steps = sameInstantSteps(timed, carries).steps;
   }
   const carriedSends = new Set(carries.values());
