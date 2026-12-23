@@ -230,6 +230,24 @@ describe("replayLots across Networks", () => {
     expect(summary(lots.get(BASE_POOL))).toEqual([["2024-03-01T00:00:00Z", 2n * ETH, "bridge"]]);
   });
 
+  // Bug: two Networks bridging to each other in one second have no order, and
+  // the arbitrary pick carried the older date to one of them; ADR-0007 asks
+  // for the later date, so both arrivals are dated on arrival.
+  it("dates both arrivals on arrival when two Networks bridge to each other in the same second", () => {
+    const at = "2024-09-01T12:00:00Z";
+    const lots = replayLots([
+      arrive(ETH, "2024-01-01T00:00:00Z"),
+      arrive(ETH, "2024-03-01T00:00:00Z", { network: "base-mainnet" }),
+      send(ETH, at),
+      bridged(ETH, at),
+      send(ETH, at, { network: "base-mainnet" }),
+      arrive(ETH, at),
+    ]);
+
+    expect(summary(lots.get(BASE_POOL))).toEqual([[at, ETH, "transfer"]]);
+    expect(summary(lots.get(ETH_POOL))).toEqual([[at, ETH, "transfer"]]);
+  });
+
   // Bug: each sent Lot was rescaled on its own, so the fractions of a unit
   // they left behind became a new Lot dated on arrival.
   it("carries every unit when the arrival has fewer decimals than the send", () => {

@@ -160,14 +160,15 @@ function carriedLots(sentLots: Lot[], sentDecimals: number, arrival: Transfer): 
  * that make each carried Lot exist before it is spent: a carried arrival runs
  * one step after its send when they share the instant, and a pool's sends run
  * one step after the last carried arrival into that pool at that instant, so
- * they can spend its older Lot. Returns transfer id → step. A round trip
- * within one instant has no such order; walking `timed` in its sorted order
- * breaks it the same way every time.
+ * they can spend its older Lot. Returns transfer id → step, and the ids of
+ * carried arrivals that sit on a cycle: two Networks bridging to each other
+ * within one instant have no order that is not an arbitrary pick, and one
+ * pick would date a Lot earlier than the other.
  */
 function sameInstantSteps(
   timed: TimedTransfer[],
   carries: Map<string, string>,
-): Map<string, number> {
+): { steps: Map<string, number>; cyclic: Set<string> } {
   const byId = new Map(timed.map(t => [t.id, t]));
   const instantPool = (t: TimedTransfer) => `${t.at}|${keyOf(t)}`;
   const carriedInto = new Map<string, TimedTransfer[]>();
@@ -179,12 +180,17 @@ function sameInstantSteps(
   }
 
   const steps = new Map<string, number>();
-  const visiting = new Set<string>();
+  const cyclic = new Set<string>();
+  const path: TimedTransfer[] = [];
   const stepOf = (t: TimedTransfer): number => {
     const known = steps.get(t.id);
     if (known !== undefined) return known;
-    if (visiting.has(t.id)) return 0;
-    visiting.add(t.id);
+    const at = path.indexOf(t);
+    if (at >= 0) {
+      for (const onCycle of path.slice(at)) if (onCycle.direction === "in") cyclic.add(onCycle.id);
+      return 0;
+    }
+    path.push(t);
     let step = 0;
     if (t.direction === "in") {
       const send = byId.get(carries.get(t.id) ?? "");
@@ -194,12 +200,12 @@ function sameInstantSteps(
         step = Math.max(step, stepOf(arrival) + 1);
       }
     }
-    visiting.delete(t.id);
+    path.pop();
     steps.set(t.id, step);
     return step;
   };
   timed.forEach(stepOf);
-  return steps;
+  return { steps, cyclic };
 }
 
 /**
@@ -224,8 +230,14 @@ export function replayLots(
     .map(t => ({ ...t, at: Date.parse(t.timestamp) }))
     .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
   const carries = matchCarries(timed);
+  // Dropping a cycle's carries dates those arrivals on arrival, which errs
+  // late; removing them can free other carries, so repeat until none is left.
+  let { steps, cyclic } = sameInstantSteps(timed, carries);
+  while (cyclic.size > 0) {
+    cyclic.forEach(id => carries.delete(id));
+    ({ steps, cyclic } = sameInstantSteps(timed, carries));
+  }
   const carriedSends = new Set(carries.values());
-  const steps = sameInstantSteps(timed, carries);
 
   // Within a step the order is chosen so that dates err late (ADR-0007):
   // plain arrivals first, then other sends, which take the oldest units, then
