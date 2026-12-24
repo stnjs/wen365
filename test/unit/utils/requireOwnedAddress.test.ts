@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { getAddress } from "viem";
 
 // Intent: the approved Lots endpoint fixes contract, AC-4 — no Session is 401
 // before anything else, a malformed Address is 400, another Wallet's Address
@@ -52,10 +51,11 @@ describe("requireOwnedAddress", () => {
   });
 
   it("returns the validated Address when the Session stores it in another casing", async () => {
-    // Sign-in stores the Session Address lowercase; the path may be checksummed.
+    // Sign-in stores a checksummed Address and the route schema checksums the path, so a
+    // Session in another casing is the defensive case the case-insensitive compare guards.
     signedInAs(MIXED_CASE.toLowerCase());
     getRouterParams.mockReturnValue({ walletAddress: MIXED_CASE });
 
-    await expect(requireOwnedAddress(event)).resolves.toBe(getAddress(MIXED_CASE));
+    await expect(requireOwnedAddress(event)).resolves.toBe(MIXED_CASE);
   });
 });
