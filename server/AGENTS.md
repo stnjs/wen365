@@ -86,6 +86,7 @@ if (err.statusCode === 429) throw createError({ statusCode: 503 });
 - **Supabase:** stays inside the `*.supabase.ts` repo adapters, which check the client's `error` result and throw `upstreamFailed("supabase", { cause })` themselves.
 - Use `fetchWithRetry` / `withRetry` from `server/utils/retryUtils.ts` rather than writing retry loops. `fetchWithRetry` defaults to a 30s timeout and 3 attempts with exponential backoff.
 - `GET /api/portfolio/:address/lots` counts each read per IP address with `server/utils/rateLimit.ts` after its auth and validation checks, so a read refused earlier uses no allowance; the 11th read in a minute throws `tooManyRequests` (429) with a `Retry-After` header. Counts live in one server copy's memory. The Portfolio route has no such limit yet (ADR-0007).
+- `server/api/[...path].ts` answers 404 for any `/api` path no route owns; without it `ssr: false` would serve the app page with 200. A named route beats it.
 - Every pagination or polling loop has a hard cap (see `MAX_PAGES` in `server/providers/alchemy/balanceSource.ts`).
 
 ## Logging
