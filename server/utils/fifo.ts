@@ -10,7 +10,7 @@ export interface Lot {
   acquiredAt: string;
   amount: bigint;
   /** A replayed Lot always has a date; `unknown` belongs only to the squaring shortfall. */
-  origin: Exclude<LotOrigin, "unknown">;
+  origin: DatedLotOrigin;
 }
 
 /** Longest gap between a send and the arrival that carries its dates. */

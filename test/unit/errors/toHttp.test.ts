@@ -24,6 +24,7 @@ const {
   preconditionFailed,
   rateLimited,
   toHttp,
+  tooManyRequests,
   unauthorized,
   upstreamFailed,
   validation,
@@ -68,6 +69,7 @@ describe("toHttp", () => {
     [validation("Invalid body"), 400, "Invalid request"],
     [preconditionFailed("Nonce expired"), 400, "Precondition failed"],
     [rateLimited(), 503, "Service temporarily unavailable"],
+    [tooManyRequests(), 429, "Too many requests"],
     [upstreamFailed("alchemy"), 502, "Upstream service failed"],
     [internal(), 500, "Internal server error"],
   ])(

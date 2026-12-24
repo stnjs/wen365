@@ -8,6 +8,7 @@ export {
   validation,
   preconditionFailed,
   rateLimited,
+  tooManyRequests,
   upstreamFailed,
   internal,
 } from "./domainError";

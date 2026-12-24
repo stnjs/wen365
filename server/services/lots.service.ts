@@ -1,4 +1,4 @@
-import { parseUnits } from "viem";
+import { formatUnits, parseUnits } from "viem";
 import { NETWORKS } from "#shared/config/networks";
 import { KNOWN_TOKENS, type KnownToken } from "@server/constants/knownTokens";
 import type { BalanceSource, TokenRef, TransferSource } from "@server/providers";
@@ -102,17 +102,25 @@ function tokenLots(
   balances: Map<string, bigint>,
   truncated: ReadonlySet<NetworkId>,
 ): TokenLotsDto {
+  const decimals = decimalsOf(token);
+  const key = poolKey(token.network, token.tokenAddress);
+  const units = balances.get(key) ?? 0n;
+  // The Portfolio's own figures unless the second read lowered the balance.
+  const lowered = units !== balanceUnits(token.tokenBalance, decimals);
+  const tokenBalance = lowered
+    ? Number.parseFloat(formatUnits(units, decimals))
+    : token.tokenBalance;
   const base = {
     network: token.network,
     tokenAddress: token.tokenAddress,
     tokenMetadata: token.tokenMetadata,
     tokenPrice: token.tokenPrice,
+    tokenBalance,
+    tokenValue: lowered ? tokenBalance * token.tokenPrice : token.tokenValue,
   };
-  if (truncated.has(token.network)) return { ...base, historyTooLong: true, lots: [] };
+  if (truncated.has(token.network)) return { ...base, historyTooLong: true };
 
-  const decimals = decimalsOf(token);
-  const key = poolKey(token.network, token.tokenAddress);
-  const squared = squareWithBalance(pools.get(key) ?? [], balances.get(key) ?? 0n);
+  const squared = squareWithBalance(pools.get(key) ?? [], units);
   const lots = squared.lots.map(lot => mapToLotDto(lot, decimals, token.tokenPrice));
   if (squared.unknownAmount > 0n) {
     lots.push(mapToLotDto({ amount: squared.unknownAmount }, decimals, token.tokenPrice));

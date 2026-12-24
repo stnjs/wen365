@@ -1,5 +1,5 @@
 import type { H3Event } from "h3";
-import { rateLimited } from "@server/errors";
+import { tooManyRequests } from "@server/errors";
 
 interface RateLimiterOptions {
   /** Reads allowed per key inside one window. */
@@ -46,30 +46,30 @@ export function createRateLimiter({ limit, windowMs, now = Date.now }: RateLimit
   };
 }
 
-const HOLDINGS_LIMIT = 10;
-const HOLDINGS_WINDOW_MS = 60_000;
-const holdingsLimiter = createRateLimiter({
-  limit: HOLDINGS_LIMIT,
-  windowMs: HOLDINGS_WINDOW_MS,
+const LOTS_LIMIT = 10;
+const LOTS_WINDOW_MS = 60_000;
+const lotsLimiter = createRateLimiter({
+  limit: LOTS_LIMIT,
+  windowMs: LOTS_WINDOW_MS,
 });
 
 /**
- * Counts one holdings read against the caller's IP address and throws a
- * `rateLimited` DomainError (HTTP 503) past 10 reads a minute. Each read costs
+ * Counts one Lots read against the caller's IP address and throws a
+ * `tooManyRequests` DomainError (HTTP 429) past 10 reads a minute. Each read costs
  * up to 100 transfer-page requests plus the Portfolio reads and retries, so a script with throwaway Wallets could spend
  * the allowance the Portfolio and Snapshots share.
  *
  * The first `x-forwarded-for` entry is used because the host's proxy sets it;
  * without a proxy the socket address counts.
  */
-export function limitHoldingsReads(event: H3Event): void {
+export function limitLotsReads(event: H3Event): void {
   const ip = getRequestIP(event, { xForwardedFor: true }) ?? "unknown";
-  const verdict = holdingsLimiter.hit(ip);
+  const verdict = lotsLimiter.hit(ip);
   if (verdict.allowed) return;
 
   const retryAfterSeconds = Math.ceil(verdict.retryAfterMs / 1000);
   setResponseHeader(event, "Retry-After", retryAfterSeconds);
-  throw rateLimited("Holdings reads per IP address exceeded", {
+  throw tooManyRequests("Lots reads per IP address exceeded", {
     details: { hint: "try again shortly", retryAfterSeconds },
   });
 }

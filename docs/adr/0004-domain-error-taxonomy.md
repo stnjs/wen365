@@ -17,7 +17,7 @@ The result: impossible to reason about what a service might throw, no way to dis
 
 We introduce a single `DomainError` class in `server/errors/` with a `kind` discriminant drawn from a closed set:
 
-`notFound | unauthorized | forbidden | validation | preconditionFailed | rateLimited | upstreamFailed | internal`
+`notFound | unauthorized | forbidden | validation | preconditionFailed | rateLimited | tooManyRequests | upstreamFailed | internal`
 
 Every throw site below the HTTP edge — services, repos, utilities — constructs a `DomainError` via a factory (`notFound("Wallet")`, `upstreamFailed("alchemy", { cause })`, etc.). `DomainError` carries three fields:
 
@@ -30,6 +30,8 @@ A single `toHttp(err, event)` helper in `server/errors/toHttp.ts` is called from
 Zod failures are converted to `DomainError("validation")` inside `server/utils/validation.ts` so handlers only ever reason about `DomainError`.
 
 Upstream failures are normalized at the adapter boundary via `wrapUpstream(source, fn)` — HTTP 429 becomes `rateLimited`, everything else becomes `upstreamFailed(source)`. This is the only place upstream-specific error shapes are understood.
+
+`rateLimited` (HTTP 503) means a provider told us to slow down, which is our outage from the client's side. `tooManyRequests` (HTTP 429, added 2026-12-24) means the client itself went over one of our own per-IP limits; it comes with a `Retry-After` header, so a caller can tell the two apart by status and not only by body.
 
 ## Consequences
 

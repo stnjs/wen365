@@ -2,7 +2,7 @@
 title: Holding-period tracker with FIFO lots per Token
 type: feat
 status: approved
-approved: 2026-12-23
+approved: 2026-12-24
 issue:
 ---
 
@@ -51,3 +51,4 @@ A person connected with their Wallet sees, for every Token in their Portfolio, w
 - 2026-12-23 — AC-4: the "bridge" and "transfer" labels land with the dashboard card; this pull request returns each Lot's origin, which the card draws — the same split.
 - 2026-12-23 — AC-6: the endpoint tests run through the booted Nitro server with the real Alchemy adapter, a real sign-in, and a test-only Nitro plugin that answers Alchemy's requests at the server's fetch in place of in-memory sources, which shows more than in-memory sources would. A signed-in caller's IP address may also read the endpoint at most 10 times a minute; the 11th read answers 503 and a `Retry-After` header, counted per server copy in memory, and reads refused with 400 or 403 do not count — the human asked for a limit on the endpoint ("yes we can limit the holdings endpoint"). Verify: test — a booted test of the 11th read, a second IP address and uncounted refusals, and limiter unit tests.
 - 2026-12-23 — AC-8: the demo data moves with the dashboard card, separate from the AC-7 entry above that moved the card itself; the documents also describe the per-IP limit.
+- 2026-12-24 — AC-6: the endpoint is `GET /api/portfolio/:address/lots`, not `GET /api/holdings/:address`; a caller over the per-IP limit gets 429 with `Retry-After` as its own error kind while Alchemy's rate limit stays 503; each Token also carries its balance and USD value, and a Token with too-long history has no Lots — the human chose the new path and 429 before the dashboard card, the endpoint's first caller, was built (see the Lots endpoint fixes contract).

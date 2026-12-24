@@ -12,6 +12,7 @@ const STATUS_BY_KIND: Record<DomainErrorKind, number> = {
   validation: 400,
   preconditionFailed: 400,
   rateLimited: 503,
+  tooManyRequests: 429,
   upstreamFailed: 502,
   internal: 500,
 };
@@ -27,6 +28,7 @@ const SAFE_MESSAGE_BY_KIND: Record<DomainErrorKind, string> = {
   validation: "Invalid request",
   preconditionFailed: "Precondition failed",
   rateLimited: "Service temporarily unavailable",
+  tooManyRequests: "Too many requests",
   upstreamFailed: "Upstream service failed",
   internal: "Internal server error",
 };

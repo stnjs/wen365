@@ -3,11 +3,13 @@ import { makeAlchemyToken } from "../../factories/alchemy";
 import { makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTransfers";
 
 /**
- * A Nitro plugin that only test/nuxt/api/holdings.test.ts loads into its
+ * A Nitro plugin that only test/nuxt/api/portfolioRoutes.test.ts loads into its
  * booted server. It stands in for the network at the server's global fetch,
  * which Nitro's `$fetch` and viem both call for absolute URLs: Alchemy answers
  * per signed-in Wallet below, and every other outside call fails as an
- * unreachable host would. Sign-in still succeeds: when the WalletConnect
+ * unreachable host would. The one Supabase answer it gives is "no Wallet row"
+ * (what a Wallet with no Snapshots yet gets), so the Portfolio and history
+ * routes can answer. Sign-in still succeeds: when the WalletConnect
  * signature check cannot be reached, viem recovers the signer from the
  * signature instead, and the Wallet registration in Supabase never blocks it.
  */
@@ -20,6 +22,8 @@ export const WALLETS = {
   tooLong: privateKeyToAccount(`0x${"2".padStart(64, "0")}`),
   /** The same Portfolio; Arbitrum's transfer list answers a malformed page. */
   failing: privateKeyToAccount(`0x${"3".padStart(64, "0")}`),
+  /** The same Portfolio; Alchemy answers HTTP 429 to every transfer list. */
+  throttled: privateKeyToAccount(`0x${"4".padStart(64, "0")}`),
 };
 
 const PRICE_AT = "2026-12-20T00:00:00Z";
@@ -64,6 +68,13 @@ function transfersAnswer(network: string, params: Record<string, string | undefi
   return transfersPage([]);
 }
 
+function isThrottled(url: URL, body: Record<string, unknown>): boolean {
+  if (url.hostname === "api.g.alchemy.com") return false;
+  const [params] = body.params as Record<string, string | undefined>[];
+  const address = (params?.toAddress ?? params?.fromAddress ?? "").toLowerCase();
+  return address === WALLETS.throttled.address.toLowerCase();
+}
+
 function alchemyAnswer(url: URL, body: Record<string, unknown>): unknown {
   if (url.hostname === "api.g.alchemy.com") {
     const [owner] = body.addresses as { address: string }[];
@@ -74,12 +85,20 @@ function alchemyAnswer(url: URL, body: Record<string, unknown>): unknown {
   return transfersAnswer(network, params ?? {});
 }
 
-export default function holdingsAlchemyStub(): void {
+export default function portfolioRoutesStub(): void {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     if (url.hostname.endsWith(".alchemy.com")) {
       const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      if (isThrottled(url, body)) return Response.json({ error: "slow down" }, { status: 429 });
       return Response.json(alchemyAnswer(url, body));
+    }
+    if (url.hostname === "supabase.test" && url.pathname === "/rest/v1/wallets") {
+      // What PostgREST answers `.single()` when no row matches.
+      return Response.json(
+        { code: "PGRST116", message: "no rows", details: "", hint: null },
+        { status: 406 },
+      );
     }
     throw new TypeError(`fetch failed: ${url.hostname} is unreachable in route tests`);
   }) as typeof fetch;
