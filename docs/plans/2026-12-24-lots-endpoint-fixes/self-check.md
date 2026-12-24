@@ -43,4 +43,4 @@ reviewed: e98e941
 - [Standards] `test/nuxt/api/portfolioRoutes.test.ts` two compound test titles joined two behaviours each → `compound-test-name`
 - [Spec] `test/nuxt/api/portfolioRoutes.test.ts` no test for a Session the server cannot read; added one → `underspecified-criterion`
 - [Spec] `test/unit/utils/rateLimit.test.ts:4` a quoted ruling made the AC-5 grep match; reworded → `avoided-alias-in-names`
-- [Spec] AC-7 evidence cited a run that was not exit 0; replaced with the 451-of-451 run → `unverified` in the self-check
+- [Spec] AC-7 evidence cited a run that was not exit 0; replaced with the 451-of-451 run
