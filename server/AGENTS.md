@@ -30,17 +30,12 @@ Copy this shape. The reference implementation is `server/api/portfolio/[walletAd
 ```typescript
 import { reposFromEvent } from "@server/repos";
 import { providersFromEvent } from "@server/providers";
-import { forbidden, toHttp } from "@server/errors";
-import { validateParams } from "@server/utils/validation";
-import { WalletAddressParamsSchema } from "@server/types/common";
+import { toHttp } from "@server/errors";
+import { requireOwnedAddress } from "@server/utils/requireOwnedAddress";
 
 export default defineEventHandler(async (event): Promise<PortfolioDto> => {
   try {
-    const session = await requireUserSession(event);
-    const { walletAddress } = validateParams(event, WalletAddressParamsSchema);
-    if (session.user.address.toLowerCase() !== walletAddress.toLowerCase()) {
-      throw forbidden("Session wallet does not match requested address");
-    }
+    const walletAddress = await requireOwnedAddress(event);
 
     const { wallets, snapshots } = reposFromEvent(event);
     const { balances } = providersFromEvent(event); // throws `internal` on missing config
@@ -51,7 +46,7 @@ export default defineEventHandler(async (event): Promise<PortfolioDto> => {
 });
 ```
 
-- **Authenticate first.** Any user-facing route that touches a Wallet's data calls `requireUserSession(event)` and checks the Session Address matches the requested one. The exception is `server/api/cron/snapshot.get.ts`, which has no Session and is guarded by the `CRON_SECRET` bearer token instead.
+- **Authenticate first.** Any user-facing route that touches a Wallet's data calls `requireOwnedAddress(event)` from `server/utils/requireOwnedAddress.ts`, which requires the Session, validates the path Address and returns it only when the Session's Wallet owns it: 401, then 400, then 403. Never copy those lines into a handler. The exception is `server/api/cron/snapshot.get.ts`, which has no Session and is guarded by the `CRON_SECRET` bearer token instead.
 - **Validate before doing work.** Use `validateParams` / `validateQuery` / `validateBody` from `server/utils/validation.ts` with Zod schemas (shared ones live in `server/types/common.ts`). They turn a `ZodError` into a `validation` DomainError with structured `details`. Don't hand-roll `getRouterParam` + `isAddress` checks.
 - **Check required config** and throw `internal(...)` when it's missing: `providersFromEvent` does it for the Data provider's key. Never hardcode keys, and never read `alchemyApiKey` outside it.
 - **Return DTOs** from `shared/types/` — never Alchemy or Supabase row shapes.
@@ -60,16 +55,17 @@ export default defineEventHandler(async (event): Promise<PortfolioDto> => {
 
 Throw the most specific factory from `@server/errors`. Never `new Error(...)`, and never `createError` outside `server/errors/toHttp.ts`.
 
-| Situation                                                        | Factory                                                       | HTTP |
-| ---------------------------------------------------------------- | ------------------------------------------------------------- | ---- |
-| Resource doesn't exist                                           | `notFound("Wallet", { details })`                             | 404  |
-| Not authenticated                                                | `unauthorized()`                                              | 401  |
-| Authenticated but not allowed                                    | `forbidden(message)`                                          | 403  |
-| Input shape invalid                                              | `validation(message, { details })`                            | 400  |
-| State not suitable (expired nonce, etc.)                         | `preconditionFailed(message)`                                 | 400  |
-| Upstream rate limit, or a caller over a route's own per-IP limit | `rateLimited()` — via `wrapUpstream`, or `limitHoldingsReads` | 503  |
-| Upstream failed otherwise                                        | `upstreamFailed("alchemy", { cause })`                        | 502  |
-| Programmer or configuration error                                | `internal(message)`                                           | 500  |
+| Situation                                   | Factory                                                        | HTTP |
+| ------------------------------------------- | -------------------------------------------------------------- | ---- |
+| Resource doesn't exist                      | `notFound("Wallet", { details })`                              | 404  |
+| Not authenticated                           | `unauthorized()`                                               | 401  |
+| Authenticated but not allowed               | `forbidden(message)`                                           | 403  |
+| Input shape invalid                         | `validation(message, { details })`                             | 400  |
+| State not suitable (expired nonce, etc.)    | `preconditionFailed(message)`                                  | 400  |
+| Upstream rate limit (HTTP 429 from Alchemy) | `rateLimited()` — via `wrapUpstream`                           | 503  |
+| A caller over a route's own per-IP limit    | `tooManyRequests()` — via `limitLotsReads`, with `Retry-After` | 429  |
+| Upstream failed otherwise                   | `upstreamFailed("alchemy", { cause })`                         | 502  |
+| Programmer or configuration error           | `internal(message)`                                            | 500  |
 
 Status codes come from `kind` in `toHttp.ts`; don't pick them yourself. If a new case truly fits no kind, add the kind and its mapping in the same change.
 
@@ -89,7 +85,7 @@ if (err.statusCode === 429) throw createError({ statusCode: 503 });
 - **External HTTP APIs (Alchemy):** wrap the call with `wrapUpstream("alchemy", () => fetchWithRetry(url, options))`, inside the adapter, as in `server/providers/alchemy/balanceSource.ts`. It turns 429 into `rateLimited` and anything else into `upstreamFailed`.
 - **Supabase:** stays inside the `*.supabase.ts` repo adapters, which check the client's `error` result and throw `upstreamFailed("supabase", { cause })` themselves.
 - Use `fetchWithRetry` / `withRetry` from `server/utils/retryUtils.ts` rather than writing retry loops. `fetchWithRetry` defaults to a 30s timeout and 3 attempts with exponential backoff.
-- `GET /api/holdings/:address` counts each read per IP address with `server/utils/rateLimit.ts` after its auth and validation checks, so a read refused earlier uses no allowance; the 11th read in a minute throws `rateLimited` (503) with a `Retry-After` header. Counts live in one server copy's memory. The Portfolio route has no such limit yet (ADR-0007).
+- `GET /api/portfolio/:address/lots` counts each read per IP address with `server/utils/rateLimit.ts` after its auth and validation checks, so a read refused earlier uses no allowance; the 11th read in a minute throws `tooManyRequests` (429) with a `Retry-After` header. Counts live in one server copy's memory. The Portfolio route has no such limit yet (ADR-0007).
 - Every pagination or polling loop has a hard cap (see `MAX_PAGES` in `server/providers/alchemy/balanceSource.ts`).
 
 ## Logging

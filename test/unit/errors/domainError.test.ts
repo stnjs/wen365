@@ -6,6 +6,7 @@ import {
   notFound,
   preconditionFailed,
   rateLimited,
+  tooManyRequests,
   unauthorized,
   upstreamFailed,
   validation,
@@ -42,6 +43,11 @@ describe("DomainError factories", () => {
     const err = preconditionFailed("Nonce expired");
     expect(err.kind).toBe("preconditionFailed");
     expect(err.message).toBe("Nonce expired");
+  });
+
+  it("tooManyRequests is its own kind, apart from an upstream rateLimited", () => {
+    expect(tooManyRequests().kind).toBe("tooManyRequests");
+    expect(tooManyRequests().message).toBe("Too many requests");
   });
 
   it("rateLimited defaults message", () => {

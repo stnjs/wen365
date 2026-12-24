@@ -3,19 +3,22 @@ import { resolve } from "node:path";
 import { setup, fetch, url } from "@nuxt/test-utils/e2e";
 import type { PrivateKeyAccount } from "viem/accounts";
 import { createSiweMessage } from "viem/siwe";
-import { WALLETS } from "./holdingsAlchemy.plugin";
+import { WALLETS } from "./portfolioRoutes.plugin";
 
-// Intent: the approved tracker contract, AC-6 — GET /api/holdings/:address is
-// bound to the Session, answers per Token of the live Portfolio after the dust
-// floor, marks a too-long history, and fails whole with the upstream error.
+// Intent: the approved tracker contract, AC-6, as amended on 2026-12-24 by the
+// Lots endpoint fixes contract (AC-1 to AC-5) — GET /api/portfolio/:address/lots
+// is bound to the Session, answers per Token of the live Portfolio after the
+// dust floor with each Token's balance and value, marks a too-long history,
+// fails whole with the upstream error and answers 429 past the per-IP limit;
+// the Portfolio and history routes check the Session owner the same way.
 // Every case runs through the booted Nitro server: a real sign-in gives the
-// Session, and holdingsAlchemy.plugin.ts answers Alchemy at the network edge.
+// Session, and portfolioRoutes.plugin.ts answers Alchemy at the network edge.
 
 await setup({
   server: true,
   nuxtConfig: {
     // Vitest runs from the repository root; this file's own URL is not a file URL here.
-    nitro: { plugins: [resolve("test/nuxt/api/holdingsAlchemy.plugin.ts")] },
+    nitro: { plugins: [resolve("test/nuxt/api/portfolioRoutes.plugin.ts")] },
   },
   env: {
     // nuxt-auth-utils seals the Session cookie with this password and answers
@@ -61,80 +64,117 @@ async function signIn(account: PrivateKeyAccount): Promise<string> {
   return sessionCookie(res);
 }
 
-function holdings(address: string, cookie?: string): Promise<Response> {
-  return fetch(`/api/holdings/${address}`, { headers: cookie ? { cookie } : {} });
+const lotsPath = (address: string) => `/api/portfolio/${address}/lots`;
+
+function lots(address: string, cookie?: string): Promise<Response> {
+  return fetch(lotsPath(address), { headers: cookie ? { cookie } : {} });
 }
 
-describe("GET /api/holdings/:address", () => {
-  it("answers 401 without a Session", async () => {
-    const res = await holdings(WALLETS.mixed.address);
+describe.each([
+  ["Portfolio", (address: string) => `/api/portfolio/${address}`],
+  ["Portfolio history", (address: string) => `/api/portfolio/${address}/history`],
+  ["Lots", lotsPath],
+])("%s route owner check", (_name, path) => {
+  const read = (address: string, cookie?: string) =>
+    fetch(path(address), { headers: cookie ? { cookie } : {} });
 
-    expect(res.status).toBe(401);
-  });
-
-  it("answers 403 when the Session's Address differs from the path", async () => {
-    const cookie = await signIn(WALLETS.mixed);
-
-    // The failing Wallet's read answers 502, so a 403 also shows the Lots are not read first.
-    const res = await holdings(WALLETS.failing.address, cookie);
-
-    expect(res.status).toBe(403);
+  it("answers 401 without a Session, even for a malformed Address", async () => {
+    expect((await read(WALLETS.mixed.address)).status).toBe(401);
+    expect((await read("0x123")).status).toBe(401);
   });
 
   it("answers 400 for a malformed Address", async () => {
     const cookie = await signIn(WALLETS.mixed);
 
-    const res = await holdings("0x123", cookie);
-
-    expect(res.status).toBe(400);
+    expect((await read("0x123", cookie)).status).toBe(400);
   });
 
-  it("answers Lots per Portfolio Token, leaving out dust", async () => {
+  it("answers 403 when the Session's Address differs from the path", async () => {
     const cookie = await signIn(WALLETS.mixed);
 
-    const res = await holdings(WALLETS.mixed.address.toLowerCase(), cookie);
-    const lots = (await res.json()) as LotsDto;
+    // The failing Wallet's Alchemy read answers 502, so a 403 also shows nothing is read first.
+    expect((await read(WALLETS.failing.address, cookie)).status).toBe(403);
+  });
+
+  it("answers 200 to the owner in lower or checksummed casing", async () => {
+    const cookie = await signIn(WALLETS.mixed);
+
+    expect((await read(WALLETS.mixed.address.toLowerCase(), cookie)).status).toBe(200);
+    expect((await read(WALLETS.mixed.address, cookie)).status).toBe(200);
+  });
+});
+
+describe("GET /api/portfolio/:address/lots", () => {
+  it("answers Lots per Portfolio Token with its balance and value, leaving out dust", async () => {
+    const cookie = await signIn(WALLETS.mixed);
+
+    const res = await lots(WALLETS.mixed.address.toLowerCase(), cookie);
+    const answer = (await res.json()) as LotsDto;
+    const portfolio = (await (
+      await fetch(`/api/portfolio/${WALLETS.mixed.address}`, { headers: { cookie } })
+    ).json()) as PortfolioDto;
 
     expect(res.status).toBe(200);
     expect(
-      lots.tokens.map(t => [
+      answer.tokens.map(t => [
         t.network,
         t.tokenMetadata.symbol,
         t.historyTooLong,
-        t.lots.map(l => [l.acquiredAt, l.amount, l.value, l.origin]),
+        t.lots?.map(l => [l.acquiredAt, l.amount, l.value, l.origin]),
       ]),
     ).toEqual([
       ["eth-mainnet", "ETH", false, [["2024-01-01T00:00:00.000Z", 1, 2000, "transfer"]]],
       ["base-mainnet", "ETH", false, [[null, 1, 2000, "unknown"]]],
     ]);
+    expect(answer.tokens.map(t => [t.network, t.tokenBalance, t.tokenValue])).toEqual(
+      portfolio.tokens.map(t => [t.network, t.tokenBalance, t.tokenValue]),
+    );
   });
 
-  it("marks a Token's history too long when its Network needs more than 10 pages", async () => {
+  it("marks a Token's history too long, with no Lots, when its Network needs more than 10 pages", async () => {
     const cookie = await signIn(WALLETS.tooLong);
 
-    const res = await holdings(WALLETS.tooLong.address, cookie);
-    const lots = (await res.json()) as LotsDto;
+    const res = await lots(WALLETS.tooLong.address, cookie);
+    const answer = (await res.json()) as LotsDto;
 
     expect(res.status).toBe(200);
-    expect(lots.tokens.find(t => t.network === "base-mainnet")).toMatchObject({
-      historyTooLong: true,
-      lots: [],
-    });
+    const tooLong = answer.tokens.find(t => t.network === "base-mainnet");
+    expect(tooLong).toMatchObject({ historyTooLong: true, tokenBalance: 1, tokenValue: 2000 });
+    expect(tooLong).not.toHaveProperty("lots");
   });
 
   it("fails the whole request with 502 when one Network's transfers cannot be read", async () => {
     const cookie = await signIn(WALLETS.failing);
 
-    const res = await holdings(WALLETS.failing.address, cookie);
+    const res = await lots(WALLETS.failing.address, cookie);
 
     expect(res.status).toBe(502);
     expect(await res.json()).not.toHaveProperty("tokens");
   });
 
-  it("answers 503 with a Retry-After to the 11th read in a minute from one IP address", async () => {
+  it("keeps Alchemy's own rate limit at 503, apart from the per-IP limit's 429", async () => {
+    const cookie = await signIn(WALLETS.throttled);
+
+    const res = await lots(WALLETS.throttled.address, cookie);
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBeNull();
+  }, 15_000);
+
+  it("no longer serves Lots at the old holdings path", async () => {
+    const cookie = await signIn(WALLETS.mixed);
+
+    const res = await fetch(`/api/holdings/${WALLETS.mixed.address}`, { headers: { cookie } });
+
+    // `ssr: false` serves the app page for any path no API route owns, so 404 is not available.
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(await res.text()).not.toContain("tokens");
+  });
+
+  it("answers 429 with a Retry-After to the 11th read in a minute from one IP address", async () => {
     const cookie = await signIn(WALLETS.mixed);
     const read = () =>
-      fetch(`/api/holdings/${WALLETS.mixed.address}`, {
+      fetch(lotsPath(WALLETS.mixed.address), {
         headers: { cookie, "x-forwarded-for": "203.0.113.7" },
       });
 
@@ -143,15 +183,20 @@ describe("GET /api/holdings/:address", () => {
     const refused = await read();
 
     expect(statuses).toEqual(Array(10).fill(200));
-    expect(refused.status).toBe(503);
-    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(await refused.json()).toMatchObject({ data: { hint: "try again shortly" } });
+    expect(refused.status).toBe(429);
+    const retryAfter = Number(refused.headers.get("retry-after"));
+    expect(retryAfter).toBeGreaterThan(0);
+    expect(retryAfter).toBeLessThanOrEqual(60);
+    expect(await refused.json()).toMatchObject({
+      statusMessage: "Too many requests",
+      data: { hint: "try again shortly" },
+    });
   });
 
   it("keeps serving another IP address after one is refused", async () => {
     const cookie = await signIn(WALLETS.mixed);
     const read = (ip: string) =>
-      fetch(`/api/holdings/${WALLETS.mixed.address}`, {
+      fetch(lotsPath(WALLETS.mixed.address), {
         headers: { cookie, "x-forwarded-for": ip },
       });
     for (let i = 0; i < 10; i++) await read("198.51.100.9");
@@ -159,17 +204,18 @@ describe("GET /api/holdings/:address", () => {
     const refused = await read("198.51.100.9");
     const other = await read("192.0.2.77");
 
-    expect(refused.status).toBe(503);
+    expect(refused.status).toBe(429);
     expect(other.status).toBe(200);
   });
 
-  it("leaves the allowance untouched by reads refused with 403 or 400", async () => {
+  it("leaves the allowance untouched by reads refused with 401, 403 or 400", async () => {
     const cookie = await signIn(WALLETS.mixed);
-    const read = (address: string) =>
-      fetch(`/api/holdings/${address}`, {
-        headers: { cookie, "x-forwarded-for": "192.0.2.55" },
+    const read = (address: string, withSession = true) =>
+      fetch(lotsPath(address), {
+        headers: { ...(withSession ? { cookie } : {}), "x-forwarded-for": "192.0.2.55" },
       });
 
+    for (let i = 0; i < 12; i++) await read(WALLETS.mixed.address, false);
     for (let i = 0; i < 12; i++) await read(WALLETS.failing.address);
     for (let i = 0; i < 12; i++) await read("0x123");
     const res = await read(WALLETS.mixed.address);

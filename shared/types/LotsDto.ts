@@ -2,33 +2,58 @@ import type { NetworkId } from "./NetworkId";
 import type { TokenMetadataDto } from "./TokenMetadataDto";
 
 /**
- * How a Lot's units arrived (ADR-0007):
+ * How a dated Lot's units arrived (ADR-0007):
  * - `transfer`: an arrival, dated on arrival
  * - `bridge`: carried from another Network, keeping its original purchase date
- * - `unknown`: units the transfer history does not explain; no date
  */
-export type LotOrigin = "transfer" | "bridge" | "unknown";
+export type DatedLotOrigin = "transfer" | "bridge";
 
-export interface LotDto {
-  /** ISO 8601 UTC instant of purchase; null when the date is unknown. */
-  acquiredAt: string | null;
+interface LotAmounts {
   /** Units of the Token, as a decimal number. */
   amount: number;
   /** Today's USD value of the Lot. */
   value: number;
-  origin: LotOrigin;
 }
 
-export interface TokenLotsDto {
+/** A Lot whose purchase date the transfer history gives. */
+export interface DatedLotDto extends LotAmounts {
+  /** ISO 8601 UTC instant of purchase. */
+  acquiredAt: string;
+  origin: DatedLotOrigin;
+}
+
+/** Units the transfer history does not explain: no date, so no origin to give. */
+export interface UndatedLotDto extends LotAmounts {
+  acquiredAt: null;
+  origin: "unknown";
+}
+
+export type LotDto = DatedLotDto | UndatedLotDto;
+
+interface TokenLotsBase {
   network: NetworkId;
   tokenAddress: string | null;
   tokenMetadata: TokenMetadataDto;
   tokenPrice: number;
-  /** The Network's transfer history exceeded the page cap; no Lots are given. */
-  historyTooLong: boolean;
-  /** Oldest first; a Lot with an unknown date comes last. */
-  lots: LotDto[];
+  /** The balance the Lots were squared against, as a decimal number. */
+  tokenBalance: number;
+  /** USD value of `tokenBalance`. */
+  tokenValue: number;
 }
+
+export type TokenLotsDto = TokenLotsBase &
+  (
+    | {
+        historyTooLong: false;
+        /** Oldest first; a Lot with an unknown date comes last. */
+        lots: LotDto[];
+      }
+    | {
+        /** The Network's transfer history exceeded the page cap; no Lots are given. */
+        historyTooLong: true;
+        lots?: never;
+      }
+  );
 
 export interface LotsDto {
   tokens: TokenLotsDto[];

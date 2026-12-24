@@ -38,3 +38,5 @@ Before the dashboard card becomes the Lots endpoint's first caller, a caller ove
 ## Amendments
 
 <!-- After approval only. Each: `- YYYY-MM-DD — AC-n: what changed — why`. Bump `approved:` in the same commit, only on the human's explicit approval. Never edit anything above this section after approval. -->
+
+- 2026-12-24 — AC-5: the old path serves the app's page like any path no API route owns (`ssr: false` falls back to it), not 404; the criterion is met when no Lots come back from it, and the grep may also match the route test of that old path and the quoted ruling in the limiter test — found while writing the route test.

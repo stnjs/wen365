@@ -19,6 +19,7 @@ export type DomainErrorKind =
   | "validation"
   | "preconditionFailed"
   | "rateLimited"
+  | "tooManyRequests"
   | "upstreamFailed"
   | "internal";
 
@@ -80,6 +81,14 @@ export const rateLimited = (
   options?: DomainErrorOptions,
 ): DomainError =>
   new DomainError("rateLimited", message, options?.details, {
+    cause: options?.cause,
+  });
+
+export const tooManyRequests = (
+  message: string = "Too many requests",
+  options?: DomainErrorOptions,
+): DomainError =>
+  new DomainError("tooManyRequests", message, options?.details, {
     cause: options?.cause,
   });
 

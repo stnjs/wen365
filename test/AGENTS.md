@@ -312,7 +312,7 @@ it("filters out tokens with zero value", () => {
 
 **Tier 3 — underinvested today, should grow:**
 
-- **API route handlers in `server/api/`** using `@nuxt/test-utils` `setup()` + `$fetch()` against a test instance. Catches: validation gaps, auth bypass, error leakage, response-shape drift. _Only `/api/health` and `/api/holdings/:address` run through a booted server today; the biggest gap._ A Session-bound case signs in for real through `/api/auth/nonce` and `/api/auth/verify` with a throwaway viem key, and Alchemy is answered at the booted server's global `fetch` by a test-only Nitro plugin passed as `setup({ nuxtConfig: { nitro: { plugins } } })`, which also refuses every other outside host. `test/nuxt/api/holdings.test.ts` and its `holdingsAlchemy.plugin.ts` show both.
+- **API route handlers in `server/api/`** using `@nuxt/test-utils` `setup()` + `$fetch()` against a test instance. Catches: validation gaps, auth bypass, error leakage, response-shape drift. _Only `/api/health` and the Portfolio, Portfolio history and Lots routes (owner checks, Lots, limit) run through a booted server today; the biggest gap._ A Session-bound case signs in for real through `/api/auth/nonce` and `/api/auth/verify` with a throwaway viem key, and Alchemy is answered at the booted server's global `fetch` by a test-only Nitro plugin passed as `setup({ nuxtConfig: { nitro: { plugins } } })`, which also refuses every other outside host. `test/nuxt/api/portfolioRoutes.test.ts` and its `portfolioRoutes.plugin.ts` show both; the plugin also answers Supabase's "no Wallet row" so those routes can answer 200.
 
 **Tier 4 — defer:**
 

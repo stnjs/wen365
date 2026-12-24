@@ -55,6 +55,8 @@ describe("getLots", () => {
     expect(lots.tokens[0]).toMatchObject({
       network: "eth-mainnet",
       tokenAddress: null,
+      tokenBalance: 0.75,
+      tokenValue: 1500,
       historyTooLong: false,
     });
     expect(lots.tokens[0]?.lots).toEqual([
@@ -81,7 +83,7 @@ describe("getLots", () => {
 
     const lots = await getLots(WALLET, balances, transfers);
 
-    expect(lots.tokens[0]?.lots.at(-1)).toEqual({
+    expect(lots.tokens[0]?.lots?.at(-1)).toEqual({
       acquiredAt: null,
       amount: 0.25,
       value: 500,
@@ -106,7 +108,8 @@ describe("getLots", () => {
     const lots = await getLots(WALLET, balances, transfers);
 
     const base = lots.tokens.find(t => t.network === "base-mainnet");
-    expect(base).toMatchObject({ historyTooLong: true, lots: [] });
+    expect(base).toMatchObject({ historyTooLong: true });
+    expect(base).not.toHaveProperty("lots");
   });
 
   it("leaves out a Token below the dust floor", async () => {
@@ -181,7 +184,7 @@ describe("getLots", () => {
       const lots = await getLots(WALLET, balances, transfers);
 
       const base = lots.tokens.find(t => t.network === "base-mainnet");
-      expect(base?.lots.map(lot => [lot.acquiredAt, lot.amount, lot.origin])).toEqual([
+      expect(base?.lots?.map(lot => [lot.acquiredAt, lot.amount, lot.origin])).toEqual([
         ["2024-01-01T00:00:00Z", 0.984375, "bridge"],
         ["2024-03-01T00:00:00Z", fromMarch, "bridge"],
       ]);
@@ -243,6 +246,7 @@ describe("getLots", () => {
         sendAfterFirstRead,
         [ethereumHolding(0.984375), ethereumHolding(0.96875)],
         [["2024-03-01T00:00:00Z", 0.96875, "transfer"]],
+        [0.96875, 1937.5],
       ],
       [
         "an arrival lands after the history read",
@@ -252,24 +256,31 @@ describe("getLots", () => {
           ["2024-03-01T00:00:00Z", 0.984375, "transfer"],
           ["2024-06-01T23:30:00Z", 0.015625, "transfer"],
         ],
+        [1, 2000],
       ],
-    ])("keeps the dates gas left behind when %s", async (_label, late, reads, onEthereum) => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date("2024-06-02T00:00:00Z"));
-      const { source } = balanceReads(...reads);
+    ])(
+      "keeps the dates gas left behind when %s",
+      async (_label, late, reads, onEthereum, shown) => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2024-06-02T00:00:00Z"));
+        const { source } = balanceReads(...reads);
 
-      const lots = await getLots(WALLET, source, history(late));
+        const lots = await getLots(WALLET, source, history(late));
 
-      const lotsOn = (network: NetworkId) =>
-        lots.tokens
-          .find(t => t.network === network)
-          ?.lots.map(lot => [lot.acquiredAt, lot.amount, lot.origin]);
-      expect(lotsOn("base-mainnet")).toEqual([
-        ["2024-01-01T00:00:00Z", 0.984375, "bridge"],
-        ["2024-03-01T00:00:00Z", 0.015625, "bridge"],
-      ]);
-      expect(lotsOn("eth-mainnet")).toEqual(onEthereum);
-    });
+        const lotsOn = (network: NetworkId) =>
+          lots.tokens
+            .find(t => t.network === network)
+            ?.lots?.map(lot => [lot.acquiredAt, lot.amount, lot.origin]);
+        expect(lotsOn("base-mainnet")).toEqual([
+          ["2024-01-01T00:00:00Z", 0.984375, "bridge"],
+          ["2024-03-01T00:00:00Z", 0.015625, "bridge"],
+        ]);
+        expect(lotsOn("eth-mainnet")).toEqual(onEthereum);
+        // The balance shown is the lower read the Lots were squared against, so it never contradicts them.
+        const ethereum = lots.tokens.find(t => t.network === "eth-mainnet");
+        expect([ethereum?.tokenBalance, ethereum?.tokenValue]).toEqual(shown);
+      },
+    );
 
     it("reads the balance only once when the newest transfer is hours old", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
