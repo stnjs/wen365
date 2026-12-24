@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createRateLimiter } from "@server/utils/rateLimit";
 
-// Intent: the captain's ruling "yes we can limit the holdings endpoint" — at
+// Intent: the captain's ruling to limit the Lots endpoint — at
 // most 10 Lots reads a minute per IP address, then the caller is turned away.
 
 function limiterAt(clock: { t: number }, limit = 10) {

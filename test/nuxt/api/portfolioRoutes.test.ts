@@ -84,6 +84,12 @@ describe.each([
     expect((await read("0x123")).status).toBe(401);
   });
 
+  it("answers 401 to a Session cookie the server cannot read", async () => {
+    expect((await read(WALLETS.mixed.address, "nuxt-session=not-a-sealed-session")).status).toBe(
+      401,
+    );
+  });
+
   it("answers 400 for a malformed Address", async () => {
     const cookie = await signIn(WALLETS.mixed);
 
@@ -106,14 +112,11 @@ describe.each([
 });
 
 describe("GET /api/portfolio/:address/lots", () => {
-  it("answers Lots per Portfolio Token with its balance and value, leaving out dust", async () => {
+  it("answers Lots per Portfolio Token, leaving out dust", async () => {
     const cookie = await signIn(WALLETS.mixed);
 
     const res = await lots(WALLETS.mixed.address.toLowerCase(), cookie);
     const answer = (await res.json()) as LotsDto;
-    const portfolio = (await (
-      await fetch(`/api/portfolio/${WALLETS.mixed.address}`, { headers: { cookie } })
-    ).json()) as PortfolioDto;
 
     expect(res.status).toBe(200);
     expect(
@@ -127,6 +130,16 @@ describe("GET /api/portfolio/:address/lots", () => {
       ["eth-mainnet", "ETH", false, [["2024-01-01T00:00:00.000Z", 1, 2000, "transfer"]]],
       ["base-mainnet", "ETH", false, [[null, 1, 2000, "unknown"]]],
     ]);
+  });
+
+  it("gives each Token the balance and value the Portfolio route gives it", async () => {
+    const cookie = await signIn(WALLETS.mixed);
+
+    const answer = (await (await lots(WALLETS.mixed.address, cookie)).json()) as LotsDto;
+    const portfolio = (await (
+      await fetch(`/api/portfolio/${WALLETS.mixed.address}`, { headers: { cookie } })
+    ).json()) as PortfolioDto;
+
     expect(answer.tokens.map(t => [t.network, t.tokenBalance, t.tokenValue])).toEqual(
       portfolio.tokens.map(t => [t.network, t.tokenBalance, t.tokenValue]),
     );
@@ -162,15 +175,18 @@ describe("GET /api/portfolio/:address/lots", () => {
     expect(res.headers.get("retry-after")).toBeNull();
   }, 15_000);
 
-  it("answers 404 at the old holdings path, as at any unknown API path", async () => {
+  it("answers 404 JSON at the old holdings path", async () => {
     const cookie = await signIn(WALLETS.mixed);
 
-    const old = await fetch(`/api/holdings/${WALLETS.mixed.address}`, { headers: { cookie } });
-    const unknown = await fetch("/api/no-such-route", { headers: { cookie } });
+    const res = await fetch(`/api/holdings/${WALLETS.mixed.address}`, { headers: { cookie } });
 
-    expect([old.status, unknown.status]).toEqual([404, 404]);
-    expect(old.headers.get("content-type")).toContain("application/json");
-    expect(await old.json()).toMatchObject({ statusMessage: "Not found" });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toMatchObject({ statusMessage: "Not found" });
+  });
+
+  it("answers 404 at any API path no route owns", async () => {
+    expect((await fetch("/api/no-such-route")).status).toBe(404);
   });
 
   it("answers 429 with a Retry-After to the 11th read in a minute from one IP address", async () => {
