@@ -122,7 +122,7 @@ function tokenLots(
   if (truncated.has(token.network)) return { ...base, historyTooLong: true };
 
   const squared = squareWithBalance(pools.get(key) ?? [], units);
-  const lots: LotDto[] = squared.lots.map(lot => mapToLotDto(lot, decimals, token.tokenPrice));
+  const lots = squared.lots.map(lot => mapToLotDto(lot, decimals, token.tokenPrice));
   if (squared.unknownAmount > 0n) {
     lots.push(mapToLotDto({ amount: squared.unknownAmount }, decimals, token.tokenPrice));
   }

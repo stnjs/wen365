@@ -162,14 +162,15 @@ describe("GET /api/portfolio/:address/lots", () => {
     expect(res.headers.get("retry-after")).toBeNull();
   }, 15_000);
 
-  it("no longer serves Lots at the old holdings path", async () => {
+  it("answers 404 at the old holdings path, as at any unknown API path", async () => {
     const cookie = await signIn(WALLETS.mixed);
 
-    const res = await fetch(`/api/holdings/${WALLETS.mixed.address}`, { headers: { cookie } });
+    const old = await fetch(`/api/holdings/${WALLETS.mixed.address}`, { headers: { cookie } });
+    const unknown = await fetch("/api/no-such-route", { headers: { cookie } });
 
-    // `ssr: false` serves the app page for any path no API route owns, so 404 is not available.
-    expect(res.headers.get("content-type")).toContain("text/html");
-    expect(await res.text()).not.toContain("tokens");
+    expect([old.status, unknown.status]).toEqual([404, 404]);
+    expect(old.headers.get("content-type")).toContain("application/json");
+    expect(await old.json()).toMatchObject({ statusMessage: "Not found" });
   });
 
   it("answers 429 with a Retry-After to the 11th read in a minute from one IP address", async () => {
