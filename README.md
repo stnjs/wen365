@@ -69,8 +69,7 @@ app/                          Client (Nuxt 4 / Vue 3)
 
 server/                       Server (Nitro)
 ├── api/auth/                 SIWE: nonce, verify, session, signout
-├── api/portfolio/            Live portfolio + snapshot history
-├── api/portfolio/            Portfolio, history and FIFO Lots per Token (see ADR-0007)
+├── api/portfolio/            Portfolio, snapshot history and FIFO Lots per Token (see ADR-0007)
 ├── api/cron/                 Daily snapshot job (Vercel Cron)
 ├── api/health.get.ts         Health probe (reads version from package.json)
 ├── repos/                    Repository pattern over Supabase (see ADR-0005)

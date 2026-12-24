@@ -27,7 +27,8 @@ await setup({
     NUXT_ALCHEMY_API_KEY: "test-key",
     NUXT_PUBLIC_REOWN_PROJECT_ID: "test-project",
     // Sign-in registers the Wallet without waiting; the plugin refuses that
-    // call, as it refuses every host but Alchemy.
+    // call, as it refuses every host but Alchemy and the one Supabase path
+    // the Portfolio and history routes read.
     NUXT_PUBLIC_SUPABASE_URL: "http://supabase.test",
     NUXT_PUBLIC_SUPABASE_KEY: "test-anon-key",
     NUXT_SUPABASE_SECRET_KEY: "test-secret-key",
@@ -92,7 +93,7 @@ describe.each([
   it("answers 403 when the Session's Address differs from the path", async () => {
     const cookie = await signIn(WALLETS.mixed);
 
-    // The failing Wallet's Alchemy read answers 502, so a 403 also shows nothing is read first.
+    // On the Lots route the failing Wallet's read would answer 502, so a 403 also shows nothing is read first.
     expect((await read(WALLETS.failing.address, cookie)).status).toBe(403);
   });
 
