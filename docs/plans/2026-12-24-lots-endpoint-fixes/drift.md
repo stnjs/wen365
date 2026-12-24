@@ -5,15 +5,15 @@ path: full
 
 ## Contract
 
-| AC   | Result    | Pattern                    |
-| ---- | --------- | -------------------------- |
-| AC-1 | delivered |                            |
-| AC-2 | delivered |                            |
-| AC-3 | delivered |                            |
-| AC-4 | weakened  | `underspecified-criterion` |
-| AC-5 | weakened  | `underspecified-criterion` |
-| AC-6 | delivered |                            |
-| AC-7 | delivered |                            |
+| AC   | Result    | Pattern |
+| ---- | --------- | ------- |
+| AC-1 | delivered |         |
+| AC-2 | delivered |         |
+| AC-3 | delivered |         |
+| AC-4 | amended   |         |
+| AC-5 | amended   |         |
+| AC-6 | delivered |         |
+| AC-7 | delivered |         |
 
 ## Added
 
@@ -26,8 +26,8 @@ path: full
 
 ## Self-caught
 
-- the AC-4 grep searches `server/api` while the helper lives in `server/utils`, and no Session lifetime exists to test expiry; both left as written → `underspecified-criterion`
-- the AC-5 grep also matches the old-path regression test the criterion requires → `underspecified-criterion`
+- the AC-4 grep searches `server/api` while the helper lives in `server/utils`, and no Session lifetime exists to test expiry; both amended after a review comment, with the human's go-ahead → `underspecified-criterion`
+- the AC-5 grep also matches the old-path regression test the criterion requires, amended after a review comment → `underspecified-criterion`
 - the limiter, test files and plugin still said holdings → `avoided-alias-in-names`
 - README, `server/AGENTS.md`, `test/AGENTS.md` and ADR-0007 named the old path and 503 → `stale-guidance`
 - two compound test titles joined two behaviours each → `compound-test-name`
