@@ -1,8 +1,8 @@
 ---
 title: Tighten the Lots endpoint before the dashboard card calls it
 type: feat
-status: draft
-approved:
+status: approved
+approved: 2026-12-24
 issue:
 ---
 
