@@ -17,7 +17,7 @@ path: full
 
 ## Added
 
-- a catch-all `server/api/[...path].ts` so the old path and every unknown API path answer 404 (chosen by the captain after review) → `unlisted-supporting-change`
+- a catch-all `server/api/[...path].ts` so the old path and every unknown API path answer 404 (chosen by the human after review) → `unlisted-supporting-change`
 
 ## Corrections
 
@@ -33,7 +33,11 @@ path: full
 - two compound test titles joined two behaviours each → `compound-test-name`
 - test comments and a self-check note claimed things the code did not do (route comments, session expiry, session casing) → `inaccurate-comment`
 - new tests had no kept transcript failing against broken code → `missing-red-evidence`
+- AC-7 evidence cited a run that was not exit 0, a habit later review rounds caught again at four heads → `stale-guidance`
 
 ## Friction
 
 - the agent-workflow `self-check-lint` CLI test timed out once under parallel load and passes alone → `parallel-test-timeouts`
+- the removed path answered 200 with the app page because `ssr: false` falls back to it, and the contract's Verify line assumed 404 → `contract-misses-edge-case`
+- the booted Portfolio and history routes could answer 200 only after the stub plugin learned Supabase's no-Wallet answer → `booted-route-test-setup`
+- a chained `sed -i` failed on macOS and the first approval commit missed the status flip → `undocumented-tooling-quirk`
