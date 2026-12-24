@@ -39,5 +39,5 @@ Before the dashboard card becomes the Lots endpoint's first caller, a caller ove
 
 <!-- After approval only. Each: `- YYYY-MM-DD — AC-n: what changed — why`. Bump `approved:` in the same commit, only on the human's explicit approval. Never edit anything above this section after approval. -->
 
-- 2026-12-24 — AC-4: the grep Verify searches `server`, where the one call sits in `server/utils/requireOwnedAddress.ts`, and the "or an expired one" clause stays unobservable while the project sets no Session lifetime, a gap that predates this change and is left to separate work — the command named `server/api`, which finds nothing, and no Session can expire to test it
+- 2026-12-24 — AC-4: the grep Verify searches `server`, where the one call sits in `server/utils/requireOwnedAddress.ts`, and the criterion no longer requires 401 for an expired Session until the project sets a Session lifetime, a gap that predates this change and is left to separate work — the command named `server/api`, which finds nothing, and no Session can expire to test it
 - 2026-12-24 — AC-5: the grep Verify may also match the old-path regression test the criterion requires, so it prints only that test, the dashboard and landing-page marketing lines and `CONTEXT.md`'s avoid list — the test must name the old path to prove it answers 404

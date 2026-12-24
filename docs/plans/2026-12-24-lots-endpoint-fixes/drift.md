@@ -23,6 +23,9 @@ path: full
 
 - @coderabbitai `server/services/lots.service.ts:120` a lowered balance's value was rounded while the Portfolio's is not → `per-item-rounding`
 - @coderabbitai `test/unit/utils/requireOwnedAddress.test.ts:52` the casing test used a digit-only Address, so it could not fail on casing → `test-asserts-too-little`
+- @coderabbitai `docs/plans/2026-12-24-lots-endpoint-fixes/contract.md:22` the AC-4 grep searched `server/api`, where the helper's call does not sit → `underspecified-criterion`
+- @coderabbitai `docs/plans/2026-12-24-lots-endpoint-fixes/contract.md:24` the AC-5 grep matched the old-path regression test the criterion requires → `underspecified-criterion`
+- @stnjs `server/api/[...path].ts:12` the catch-all threw an error only to catch it on the next line → `needless-indirection`
 
 ## Self-caught
 
