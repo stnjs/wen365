@@ -282,6 +282,22 @@ describe("getLots", () => {
       },
     );
 
+    it("gives a lowered balance's value unrounded, as the Portfolio does", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2024-06-02T00:00:00Z"));
+      const priced = (eth: number) => [
+        token({ tokenBalance: eth, tokenPrice: 1.234, tokenValue: eth * 1.234 }),
+        onBase,
+      ];
+      const { source } = balanceReads(priced(0.984375), priced(0.96875));
+
+      const lots = await getLots(WALLET, source, history(sendAfterFirstRead));
+
+      const ethereum = lots.tokens.find(t => t.network === "eth-mainnet");
+      // Rounded to cents this would be 1.2.
+      expect(ethereum?.tokenValue).toBe(0.96875 * 1.234);
+    });
+
     it("reads the balance only once when the newest transfer is hours old", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2024-06-02T02:00:01Z"));

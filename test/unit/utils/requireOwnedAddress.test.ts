@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { getAddress } from "viem";
 
 // Intent: the approved Lots endpoint fixes contract, AC-4 — no Session is 401
 // before anything else, a malformed Address is 400, another Wallet's Address
@@ -6,6 +7,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // helper reads the Session and route params through Nitro auto-imports, which
 // these stand-ins replace; the booted route tests cover the same order over HTTP.
 
+// A real checksummed Address, so its lowercase and checksummed forms differ.
+const MIXED_CASE = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045";
 const OWNER = "0x1111111111111111111111111111111111111111";
 const OTHER = "0x2222222222222222222222222222222222222222";
 
@@ -48,10 +51,11 @@ describe("requireOwnedAddress", () => {
     await expect(requireOwnedAddress(event)).rejects.toMatchObject({ kind: "forbidden" });
   });
 
-  it("returns the owned Address when the Session stores it in another casing", async () => {
-    signedInAs(OWNER.toUpperCase().replace("0X", "0x"));
-    getRouterParams.mockReturnValue({ walletAddress: OWNER });
+  it("returns the validated Address when the Session stores it in another casing", async () => {
+    // Sign-in stores the Session Address lowercase; the path may be checksummed.
+    signedInAs(MIXED_CASE.toLowerCase());
+    getRouterParams.mockReturnValue({ walletAddress: MIXED_CASE });
 
-    await expect(requireOwnedAddress(event)).resolves.toBe(OWNER);
+    await expect(requireOwnedAddress(event)).resolves.toBe(getAddress(MIXED_CASE));
   });
 });

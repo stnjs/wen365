@@ -3,7 +3,6 @@ import { NETWORKS } from "#shared/config/networks";
 import { KNOWN_TOKENS, type KnownToken } from "@server/constants/knownTokens";
 import type { BalanceSource, TokenRef, TransferSource } from "@server/providers";
 import { getPortfolio } from "@server/services/portfolio.service";
-import { roundToTwoDecimals } from "@server/utils/formatterUtils";
 import { mapToLotDto } from "@server/mappers/lot.mapper";
 import { poolKey, replayLots, squareWithBalance, surplusOver, type Lot } from "@server/utils/fifo";
 
@@ -117,7 +116,7 @@ function tokenLots(
     tokenMetadata: token.tokenMetadata,
     tokenPrice: token.tokenPrice,
     tokenBalance,
-    tokenValue: lowered ? roundToTwoDecimals(tokenBalance * token.tokenPrice) : token.tokenValue,
+    tokenValue: lowered ? tokenBalance * token.tokenPrice : token.tokenValue,
   };
   if (truncated.has(token.network)) return { ...base, historyTooLong: true };
 
