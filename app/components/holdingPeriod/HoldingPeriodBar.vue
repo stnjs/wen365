@@ -11,7 +11,7 @@
   >
     <template #item="{ item }">
       <div class="min-w-0">
-        <div class="text-xs text-muted">{{ item.name }}</div>
+        <div class="text-xs text-muted">{{ item.label }}</div>
         <div
           class="font-semibold tabular-nums"
           :class="[item.text, large ? 'text-2xl' : 'text-lg/6']"
@@ -46,7 +46,8 @@ const total = computed<number>(() => STATUS_ORDER.reduce((sum, key) => sum + pro
 const items = computed<ProgressGroupItem[]>(() =>
   STATUS_ORDER.map((key, index) => ({
     slot: "item",
-    name: STATUS[key].label,
+    // The group also gives each segment `label` as its accessible name.
+    label: STATUS[key].label,
     amount: formatWholeUsd(props.sums[key]),
     text: STATUS[key].text,
     color: STATUS[key].color,
