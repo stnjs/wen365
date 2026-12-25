@@ -39,3 +39,5 @@ A person reading their Lots never sees a bridged Lot carry a date from a carry t
 ## Amendments
 
 <!-- After approval only. Each: `- YYYY-MM-DD — AC-n: what changed — why`. Bump `approved:` in the same commit, only on the human's explicit approval. Never edit anything above this section after approval. -->
+
+- 2026-12-25 — AC-4: a Lot that a second carry opened in that second counts as another Lot, so the carried dates travel onward only when the Network holds the Lots of a single carry of that second. Verify adds a `replayLots` test: Ethereum (bought 1 Jan 2024) and Arbitrum (bought 1 Mar 2024) each carry 1 ETH to Base in one second, Base bridges 1 ETH to Optimism in that second, and Optimism holds one Lot dated on its arrival with origin `transfer` — a review found two carries in one second still passed the January date onward, against the Goal's first sentence.
