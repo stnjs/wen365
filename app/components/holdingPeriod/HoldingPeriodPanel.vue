@@ -3,6 +3,7 @@
     <UCard class="bg-app-card border-muted shrink-0">
       <HoldingPeriodBar :sums="sums" large />
     </UCard>
+    <LotTimeline class="shrink-0" :upcoming="upcoming" :today="today" />
     <TokenLotsTable class="shrink-0" :views="views" />
   </template>
 </template>
@@ -12,11 +13,15 @@ import { useNow } from "@vueuse/core";
 import { useLots } from "~/composables/queries/useLots";
 import HoldingPeriodBar from "~/components/holdingPeriod/HoldingPeriodBar.vue";
 import TokenLotsTable from "~/components/holdingPeriod/TokenLotsTable.vue";
+import LotTimeline from "~/components/holdingPeriod/LotTimeline.vue";
+import { calendarDate, type CalendarDate } from "#shared/utils/holdingPeriod";
 import {
   bucketSums,
+  upcomingLots,
   viewTokens,
   type BucketSums,
   type TokenView,
+  type UpcomingLot,
 } from "~/components/holdingPeriod/holdingPeriodView";
 
 interface HoldingPeriodPanelProps {
@@ -38,4 +43,6 @@ const views = computed<TokenView[] | null>(() =>
   data.value ? viewTokens(data.value.tokens, now.value) : null,
 );
 const sums = computed<BucketSums>(() => bucketSums(views.value ?? []));
+const upcoming = computed<UpcomingLot[]>(() => upcomingLots(views.value ?? []));
+const today = computed<CalendarDate>(() => calendarDate(now.value));
 </script>
