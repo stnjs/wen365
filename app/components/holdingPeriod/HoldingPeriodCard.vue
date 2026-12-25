@@ -28,7 +28,25 @@
       </div>
     </template>
 
-    <template v-if="views">
+    <LotsState
+      :data="data"
+      :error="error"
+      :fetching="isFetching"
+      :failed-at="errorUpdatedAt"
+      @retry="refetch()"
+    >
+      <template #loading>
+        <div data-testid="holding-period-loading" class="flex flex-col gap-4">
+          <USkeleton class="h-2 w-full rounded-full" />
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <USkeleton v-for="i in 4" :key="i" class="h-10" />
+          </div>
+          <div class="space-y-4">
+            <USkeleton v-for="i in 3" :key="i" class="h-5" />
+          </div>
+        </div>
+      </template>
+
       <HoldingPeriodBar :sums="sums" />
 
       <section class="flex-1 min-h-0 flex flex-col" aria-labelledby="holding-period-next-up">
@@ -73,7 +91,7 @@
           description="Nothing is waiting on a date right now."
         />
       </section>
-    </template>
+    </LotsState>
   </UCard>
 </template>
 
@@ -81,6 +99,7 @@
 import { useNow } from "@vueuse/core";
 import { useLots } from "~/composables/queries/useLots";
 import HoldingPeriodBar from "~/components/holdingPeriod/HoldingPeriodBar.vue";
+import LotsState from "~/components/holdingPeriod/LotsState.vue";
 import {
   STATUS,
   bucketSums,
@@ -106,16 +125,14 @@ const props = defineProps<HoldingPeriodCardProps>();
 // Days left change at midnight; a minute's delay is invisible.
 const now = useNow({ interval: 60_000 });
 
-const { data } = useLots(
+const { data, error, isFetching, errorUpdatedAt, refetch } = useLots(
   computed<string | null | undefined>(() => props.address),
   { demo: computed<boolean>(() => props.demo ?? false) },
 );
 
-const views = computed<TokenView[] | null>(() =>
-  data.value ? viewTokens(data.value.tokens, now.value) : null,
-);
-const sums = computed<BucketSums>(() => bucketSums(views.value ?? []));
-const upcoming = computed<UpcomingLot[]>(() => upcomingLots(views.value ?? []));
+const views = computed<TokenView[]>(() => viewTokens(data.value?.tokens ?? [], now.value));
+const sums = computed<BucketSums>(() => bucketSums(views.value));
+const upcoming = computed<UpcomingLot[]>(() => upcomingLots(views.value));
 
 // Rows slide in one after another; past the sixth, which sits below the fold of
 // a full card, the rest share the last delay instead of trailing for seconds.

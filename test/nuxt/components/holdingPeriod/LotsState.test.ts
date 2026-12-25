@@ -1,0 +1,155 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
+import { flushPromises } from "@vue/test-utils";
+import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
+
+// Intent: the dashboard card contract, AC-4 — while the Lots load, the card
+// shows a skeleton; an empty answer says no tokens yet; a failed read offers
+// Try again, which reads again; a 429 counts down from Retry-After (60 seconds
+// when it is missing) before offering Try again; a 401 or 403 offers Connect
+// wallet, which opens the wallet's sign-in. The page shows the same states
+// through the same component, so the card stands for both.
+//
+// $fetch and AppKit's sign-in sit at the process boundary: one is the server,
+// the other the wallet.
+const { mockFetch, mockSignIn } = vi.hoisted(() => ({
+  mockFetch: vi.fn(),
+  mockSignIn: vi.fn(),
+}));
+mockNuxtImport("$fetch", () => mockFetch);
+vi.mock("@reown/appkit-siwe", async original => ({
+  ...(await original<typeof import("@reown/appkit-siwe")>()),
+  createSIWEConfig: () => ({ signIn: mockSignIn }),
+}));
+
+const ADDRESS = "0x0000000000000000000000000000000000000001";
+
+const uiStubs = {
+  UCard: { template: '<section><slot name="header" /><slot /></section>' },
+  UIcon: { inheritAttrs: false, props: ["name"], template: '<i :data-icon="name" />' },
+  UButton: {
+    inheritAttrs: false,
+    props: ["to", "label"],
+    template: '<a :href="to">{{ label }}<slot /></a>',
+  },
+  UProgressGroup: { props: ["items"], template: "<div />" },
+  UScrollArea: { template: "<div><slot /></div>" },
+  USkeleton: { template: "<div />" },
+  UEmpty: {
+    props: ["title", "description", "actions", "icon"],
+    template: `<div>
+      <p>{{ title }}</p>
+      <p>{{ description }}</p>
+      <button v-for="action in actions" :key="action.label" type="button" @click="action.onClick">
+        {{ action.label }}
+      </button>
+    </div>`,
+  },
+};
+
+function httpError(status: number, headers: Record<string, string> = {}) {
+  return Object.assign(new Error(`HTTP ${status}`), {
+    statusCode: status,
+    response: new Response(null, { status, headers }),
+  });
+}
+
+async function mountCard() {
+  const queryClient = new QueryClient();
+  const wrapper = await mountSuspended(HoldingPeriodCard, {
+    props: { address: ADDRESS, demo: false },
+    global: { stubs: uiStubs, plugins: [[VueQueryPlugin, { queryClient }]] },
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+type Card = Awaited<ReturnType<typeof mountCard>>;
+
+const button = (wrapper: Card, label: string) =>
+  wrapper.findAll("button").find(b => b.text() === label);
+
+describe("LotsState", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({
+      toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
+    vi.setSystemTime(new Date("2026-12-25T12:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows a skeleton while the Lots load", async () => {
+    mockFetch.mockReturnValue(new Promise(() => {}));
+
+    const wrapper = await mountCard();
+
+    expect(wrapper.find("[data-testid='holding-period-loading']").exists()).toBe(true);
+  });
+
+  it("says no tokens yet for an empty answer", async () => {
+    mockFetch.mockResolvedValue({ tokens: [] });
+
+    const wrapper = await mountCard();
+
+    expect(wrapper.text()).toContain("No tokens yet");
+  });
+
+  it("reads again when Try again is pressed after a failed read", async () => {
+    mockFetch.mockRejectedValue(httpError(500));
+    const wrapper = await mountCard();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(wrapper.text()).toContain("Couldn’t load your lots");
+    const calls = mockFetch.mock.calls.length;
+
+    await button(wrapper, "Try again")?.trigger("click");
+    await flushPromises();
+
+    expect(mockFetch.mock.calls.length).toBe(calls + 1);
+  });
+
+  it("counts down the seconds Retry-After asks for", async () => {
+    mockFetch.mockRejectedValue(httpError(429, { "Retry-After": "42" }));
+    const wrapper = await mountCard();
+
+    await vi.advanceTimersByTimeAsync(41_000);
+
+    expect(wrapper.text()).toContain("You can load your lots again in 1 second.");
+    expect(button(wrapper, "Try again")).toBeUndefined();
+  });
+
+  it("offers Try again once Retry-After has passed", async () => {
+    mockFetch.mockRejectedValue(httpError(429, { "Retry-After": "42" }));
+    const wrapper = await mountCard();
+
+    await vi.advanceTimersByTimeAsync(42_000);
+
+    expect(button(wrapper, "Try again")).toBeDefined();
+  });
+
+  it("waits the limit's 60-second window when Retry-After is missing", async () => {
+    mockFetch.mockRejectedValue(httpError(429));
+
+    const wrapper = await mountCard();
+
+    expect(wrapper.text()).toContain("You can load your lots again in 60 seconds.");
+  });
+
+  it.each([
+    [401, "Your session has expired"],
+    [403, "Your session is for another wallet"],
+  ])("asks the wallet to sign in again after a %i answer", async (status, title) => {
+    mockFetch.mockRejectedValue(httpError(status));
+    mockSignIn.mockResolvedValue({ address: ADDRESS, chainId: 1 });
+    const wrapper = await mountCard();
+    expect(wrapper.text()).toContain(title);
+
+    await button(wrapper, "Connect wallet")?.trigger("click");
+
+    expect(mockSignIn).toHaveBeenCalledOnce();
+  });
+});
