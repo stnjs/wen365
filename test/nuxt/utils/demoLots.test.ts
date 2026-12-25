@@ -21,15 +21,14 @@ describe("buildDemoLots", () => {
     const { tokens } = buildDemoLots(NOW.getTime());
 
     for (const token of DEMO_PORTFOLIO.tokens) {
+      const label = `${token.network} ${token.tokenMetadata.symbol}`;
       const lots = tokens.find(
         t => t.network === token.network && t.tokenAddress === token.tokenAddress,
       );
+      expect(lots, label).toBeDefined();
       if (!lots || lots.historyTooLong) continue;
       const sum = lots.lots.reduce((total, lot) => total + lot.amount, 0);
-      expect(sum, `${token.network} ${token.tokenMetadata.symbol}`).toBeCloseTo(
-        token.tokenBalance,
-        9,
-      );
+      expect(sum, label).toBeCloseTo(token.tokenBalance, 9);
     }
   });
 
