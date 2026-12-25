@@ -3,6 +3,7 @@ import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
+import { makeDatedLot } from "../../../factories/lots";
 
 // Intent: the dashboard card contract, AC-1 — the bar splits today's value into
 // long-term now (Long-term date today or earlier), within 90 days (1 to 90 days
@@ -17,7 +18,6 @@ const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
 mockNuxtImport("$fetch", () => mockFetch);
 
 const ADDRESS = "0x0000000000000000000000000000000000000001";
-const localNoon = (date: string) => new Date(`${date}T12:00:00`).toISOString();
 
 const uiStubs = {
   UCard: { template: '<section><slot name="header" /><slot /></section>' },
@@ -40,13 +40,6 @@ const uiStubs = {
     template: "<div><p>{{ title }}</p><p>{{ description }}</p></div>",
   },
 };
-
-const dated = (purchaseDate: string, amount: number, value: number): LotDto => ({
-  acquiredAt: localNoon(purchaseDate),
-  origin: "transfer",
-  amount,
-  value,
-});
 
 function base(symbol: string, network: NetworkId, tokenBalance: number, tokenValue: number) {
   return {
@@ -101,9 +94,9 @@ describe("HoldingPeriodCard", () => {
     const wrapper = await mountCard({
       tokens: [
         token("ETH", [
-          dated("2025-12-24", 1, 1000),
-          dated("2026-03-24", 1, 200),
-          dated("2026-03-25", 1, 30),
+          makeDatedLot("2025-12-24", 1, 1000),
+          makeDatedLot("2026-03-24", 1, 200),
+          makeDatedLot("2026-03-25", 1, 30),
           { acquiredAt: null, origin: "unknown", amount: 1, value: 4 },
         ]),
         tooLongToken("ARB", 50_000),
@@ -119,9 +112,9 @@ describe("HoldingPeriodCard", () => {
   it("lists every upcoming Lot soonest first", async () => {
     const wrapper = await mountCard({
       tokens: [
-        token("ETH", [dated("2024-06-01", 3, 900), dated("2026-09-01", 0.5, 1500)]),
-        token("LINK", [dated("2026-01-10", 2, 30), dated("2026-01-10", 7, 105)]),
-        token("OP", [dated("2026-03-24", 320, 750)], "opt-mainnet"),
+        token("ETH", [makeDatedLot("2024-06-01", 3, 900), makeDatedLot("2026-09-01", 0.5, 1500)]),
+        token("LINK", [makeDatedLot("2026-01-10", 2, 30), makeDatedLot("2026-01-10", 7, 105)]),
+        token("OP", [makeDatedLot("2026-03-24", 320, 750)], "opt-mainnet"),
       ],
     });
 
@@ -135,9 +128,9 @@ describe("HoldingPeriodCard", () => {
     ]);
   });
 
-  it("names each upcoming Lot's Network, Long-term date, days left", async () => {
+  it("describes each upcoming Lot in its row", async () => {
     const wrapper = await mountCard({
-      tokens: [token("OP", [dated("2026-03-24", 320, 750)], "opt-mainnet")],
+      tokens: [token("OP", [makeDatedLot("2026-03-24", 320, 750)], "opt-mainnet")],
     });
 
     const item = wrapper.find("[data-testid='holding-period-next-up'] li").text();
@@ -149,7 +142,7 @@ describe("HoldingPeriodCard", () => {
 
   it("says every dated Lot is long-term when none counts down", async () => {
     const wrapper = await mountCard({
-      tokens: [token("ETH", [dated("2024-06-01", 3, 900)])],
+      tokens: [token("ETH", [makeDatedLot("2024-06-01", 3, 900)])],
     });
 
     expect(wrapper.find("[data-testid='holding-period-next-up']").exists()).toBe(false);

@@ -136,7 +136,7 @@ describe("useLots", () => {
     expect(api().data.value).toEqual(lots);
   });
 
-  it("reads twice for a 5xx answer, then reports the error", async () => {
+  it("gives up after a second read for a 5xx answer", async () => {
     network.mockImplementation(async () => refused(500));
 
     const { api } = await mountConsumer(makeClient(), ADDRESS);

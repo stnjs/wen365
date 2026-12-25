@@ -32,21 +32,11 @@
 </template>
 
 <script setup lang="ts">
-import { useNow } from "@vueuse/core";
-import { useLots } from "~/composables/queries/useLots";
+import { useLotViews } from "~/composables/useLotViews";
 import HoldingPeriodBar from "~/components/holdingPeriod/HoldingPeriodBar.vue";
 import TokenLotsTable from "~/components/holdingPeriod/TokenLotsTable.vue";
 import LotTimeline from "~/components/holdingPeriod/LotTimeline.vue";
 import LotsState from "~/components/holdingPeriod/LotsState.vue";
-import { calendarDate, type CalendarDate } from "#shared/utils/holdingPeriod";
-import {
-  bucketSums,
-  upcomingLots,
-  viewTokens,
-  type BucketSums,
-  type TokenView,
-  type UpcomingLot,
-} from "~/components/holdingPeriod/holdingPeriodView";
 
 interface HoldingPeriodPanelProps {
   address?: string | null;
@@ -55,16 +45,9 @@ interface HoldingPeriodPanelProps {
 
 const props = defineProps<HoldingPeriodPanelProps>();
 
-// Days left change at midnight; a minute's delay is invisible.
-const now = useNow({ interval: 60_000 });
-
-const { data, error, isFetching, errorUpdatedAt, refetch } = useLots(
-  computed<string | null | undefined>(() => props.address),
-  { demo: computed<boolean>(() => props.demo ?? false) },
-);
-
-const views = computed<TokenView[]>(() => viewTokens(data.value?.tokens ?? [], now.value));
-const sums = computed<BucketSums>(() => bucketSums(views.value));
-const upcoming = computed<UpcomingLot[]>(() => upcomingLots(views.value));
-const today = computed<CalendarDate>(() => calendarDate(now.value));
+const { data, error, isFetching, errorUpdatedAt, refetch, today, views, sums, upcoming } =
+  useLotViews(
+    computed<string | null | undefined>(() => props.address),
+    computed<boolean>(() => props.demo ?? false),
+  );
 </script>

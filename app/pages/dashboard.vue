@@ -47,10 +47,7 @@
       <template #body>
         <div>
           <!-- Empty State - No Wallet Connected and not in demo mode -->
-          <ConnectWalletPrompt
-            v-if="!address && !isDemoMode"
-            description="Connect your wallet to view your portfolio"
-          />
+          <ConnectWalletPrompt v-if="!address && !isDemoMode" />
           <!-- Portfolio Content -->
           <div v-else class="space-y-6">
             <!-- Top Section: Net Worth & Graph -->

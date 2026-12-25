@@ -12,6 +12,16 @@ export function lotsErrorStatus(error: unknown): number | null {
   return statusCode ?? response?.status ?? null;
 }
 
+// The endpoint's limit counts reads per minute (ADR-0007).
+const RATE_LIMIT_WINDOW_S = 60;
+
+/** Seconds a 429 asked to wait; a missing or unreadable `Retry-After` means the limit's whole window. */
+export function lotsRetryAfterSeconds(error: unknown): number {
+  const header = (error as { response?: Response } | null)?.response?.headers.get("retry-after");
+  const seconds = Number(header);
+  return header && Number.isFinite(seconds) && seconds >= 0 ? seconds : RATE_LIMIT_WINDOW_S;
+}
+
 // The endpoint lets one IP address read it 10 times a minute (ADR-0007). A 4xx
 // answer, 429 included, fails the same way on a retry and would spend that
 // allowance; a 5xx or a lost connection may pass, so it gets one more try.
@@ -25,23 +35,23 @@ export const useLots = (
   address: MaybeRef<string | null | undefined>,
   options: { demo?: MaybeRef<boolean> } = {},
 ) => {
-  const walletAddress = computed<string>(() => unref(address) ?? "");
+  const connectedAddress = computed<string>(() => unref(address) ?? "");
   const isDemo = computed<boolean>(() => unref(options.demo) ?? false);
   const { user } = useUserSession();
 
   const query = useQuery<LotsDto>({
-    queryKey: ["lots", isDemo, walletAddress],
+    queryKey: ["lots", isDemo, connectedAddress],
     queryFn: () => {
       if (isDemo.value) return Promise.resolve(buildDemoLots());
       // A plain string URL: matching a template-literal URL against Nitro's typed
       // routes exceeds TypeScript's comparison depth (TS2321) as routes grow.
-      const url: string = `/api/portfolio/${walletAddress.value}/lots`;
-      // $fetch (ofetch) retries a GET once by itself on a 429, a 500, 502, 503
-      // or 504 and a lost connection, on top of retryOnce; the query's rule is
-      // the only one.
+      const url: string = `/api/portfolio/${connectedAddress.value}/lots`;
+      // $fetch (ofetch) retries a GET once by itself on a 408, 409, 425, 429,
+      // 500, 502, 503 or 504 answer and a lost connection, on top of retryOnce;
+      // the query's rule is the only one.
       return $fetch<LotsDto>(url, { retry: false });
     },
-    enabled: computed<boolean>(() => isDemo.value || !!walletAddress.value),
+    enabled: computed<boolean>(() => isDemo.value || !!connectedAddress.value),
     staleTime: LOTS_STALE_MS,
     retry: retryOnce,
   });

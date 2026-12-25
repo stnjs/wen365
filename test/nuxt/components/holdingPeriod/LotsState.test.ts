@@ -136,8 +136,11 @@ describe("LotsState", () => {
     expect(button(wrapper, "Try again")).toBeDefined();
   });
 
-  it("waits the limit's 60-second window when Retry-After is missing", async () => {
-    network.mockImplementation(async () => refused(429));
+  it.each([
+    ["missing", {}],
+    ["unreadable", { "Retry-After": "soon" }],
+  ])("waits the limit's 60-second window when Retry-After is %s", async (_case, headers) => {
+    network.mockImplementation(async () => refused(429, headers));
 
     const wrapper = await mountCard();
 

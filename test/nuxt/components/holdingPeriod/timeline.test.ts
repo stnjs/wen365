@@ -8,6 +8,7 @@ import {
   timelineLanes,
   timelineMarks,
 } from "~/components/holdingPeriod/timeline";
+import { makeDatedLot } from "../../../factories/lots";
 
 // Intent: the dashboard card contract, AC-3 — the timeline's axis runs from
 // today across the next 12 months, one lane per Token and Network; Lots of one
@@ -18,18 +19,10 @@ import {
 // Instants sit at local noon, so each calendar date is the one written in any
 // time zone the runner uses. Today is 25 Dec 2026.
 const TODAY = new Date("2026-12-25T12:00:00");
-const localNoon = (date: string) => new Date(`${date}T12:00:00`).toISOString();
-
-const dated = (purchaseDate: string, amount: number, value: number): LotDto => ({
-  acquiredAt: localNoon(purchaseDate),
-  origin: "transfer",
-  amount,
-  value,
-});
 
 const ETH = { tokenAddress: null, symbol: "ETH", name: "Ethereum" };
 const LINK = {
-  tokenAddress: "0x514910771af9ca656af840dff83e8264ecf986ca",
+  tokenAddress: "0x0000000000000000000000000000000000000002",
   symbol: "LINK",
   name: "Chainlink",
 };
@@ -61,11 +54,11 @@ describe("timeline", () => {
   it("groups a Token's Lots on one Network by the month they turn long-term", () => {
     const marks = marksOf([
       token("eth-mainnet", [
-        dated("2026-01-10", 1, 100),
-        dated("2026-01-27", 0.5, 50),
-        dated("2026-02-03", 0.25, 25),
+        makeDatedLot("2026-01-10", 1, 100),
+        makeDatedLot("2026-01-27", 0.5, 50),
+        makeDatedLot("2026-02-03", 0.25, 25),
       ]),
-      token("base-mainnet", [dated("2026-01-19", 2, 200)]),
+      token("base-mainnet", [makeDatedLot("2026-01-19", 2, 200)]),
     ]);
 
     expect(
@@ -108,9 +101,12 @@ describe("timeline", () => {
   it("gives each Token and Network one lane, soonest first", () => {
     const lanes = timelineLanes(
       marksOf([
-        token("base-mainnet", [dated("2026-06-01", 2, 200)]),
-        token("eth-mainnet", [dated("2026-01-10", 1, 100), dated("2026-02-03", 0.25, 25)]),
-        token("eth-mainnet", [dated("2026-03-01", 10, 150)], LINK),
+        token("base-mainnet", [makeDatedLot("2026-06-01", 2, 200)]),
+        token("eth-mainnet", [
+          makeDatedLot("2026-01-10", 1, 100),
+          makeDatedLot("2026-02-03", 0.25, 25),
+        ]),
+        token("eth-mainnet", [makeDatedLot("2026-03-01", 10, 150)], LINK),
       ]),
     );
 
@@ -127,7 +123,7 @@ describe("timeline", () => {
     ["2026-03-24", "soon"],
     ["2026-03-25", "later"],
   ])("colors the mark of a Lot bought on %s as %s", (purchaseDate, status) => {
-    const [mark] = marksOf([token("eth-mainnet", [dated(purchaseDate, 1, 100)])]);
+    const [mark] = marksOf([token("eth-mainnet", [makeDatedLot(purchaseDate, 1, 100)])]);
 
     expect(mark?.status).toBe(status);
   });
@@ -154,9 +150,9 @@ describe("timeline", () => {
   it("moves a label to the next row when it would overlap the one before", () => {
     const marks = marksOf([
       token("eth-mainnet", [
-        dated("2026-01-10", 1, 100),
-        dated("2026-02-03", 1, 100),
-        dated("2026-06-01", 1, 100),
+        makeDatedLot("2026-01-10", 1, 100),
+        makeDatedLot("2026-02-03", 1, 100),
+        makeDatedLot("2026-06-01", 1, 100),
       ]),
     ]);
 
@@ -166,7 +162,7 @@ describe("timeline", () => {
   });
 
   it("puts a label near the axis's end on the left of its dot", () => {
-    const marks = marksOf([token("eth-mainnet", [dated("2026-11-01", 1, 100)])]);
+    const marks = marksOf([token("eth-mainnet", [makeDatedLot("2026-11-01", 1, 100)])]);
 
     const [placed] = placeMarks(marks, 372, 0.2);
 

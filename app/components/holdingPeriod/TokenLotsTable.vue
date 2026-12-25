@@ -13,6 +13,7 @@
     <UTable
       v-model:expanded="expanded"
       :data="views"
+      :get-row-id="(view: TokenView) => view.key"
       :columns="columns"
       :column-visibility="isDesktop ? {} : { value: false, date: false }"
       :on-select="(_event: Event, row: Row<TokenView>) => row.toggleExpanded()"
@@ -109,7 +110,7 @@
                 <span class="text-muted tabular-nums">{{ formatWholeUsd(lotView.lot.value) }}</span>
               </span>
               <span class="shrink-0 font-medium tabular-nums" :class="STATUS[lotView.status].text">
-                {{ lotLabel(lotView) }}
+                {{ countdownLabel(lotView.countdown) }}
               </span>
             </div>
             <template v-if="lotView.countdown">
@@ -140,7 +141,7 @@
 
     <template #footer>
       <p class="text-xs text-muted">
-        Dates come from when tokens arrived in this wallet. Coins bought on an exchange count from
+        Dates come from when tokens arrived in this wallet. Tokens bought on an exchange count from
         the day you withdrew them, and a swap starts a new period. Not financial or tax advice.
       </p>
     </template>
@@ -162,19 +163,20 @@ import {
   servedPercent,
   tokenName,
   tokenSymbol,
-  type LotView,
   type TokenView,
 } from "~/components/holdingPeriod/holdingPeriodView";
+import type { LotCountdown } from "#shared/utils/holdingPeriod";
 import { formatBalance } from "~/utils/numberFormatters";
 
 interface TokenLotsTableProps {
   views: TokenView[];
 }
 
-defineProps<TokenLotsTableProps>();
+const props = defineProps<TokenLotsTableProps>();
 
-// The first row opens with its Lots showing, so the page shows what a row holds.
-const expanded = ref<Record<string, boolean>>({ 0: true });
+// The first Token opens with its Lots showing, so the page shows what a row
+// holds. Rows are keyed by Token, so it stays open when the order changes.
+const expanded = ref<Record<string, boolean>>(props.views[0] ? { [props.views[0].key]: true } : {});
 
 const isDesktop = useBreakpoints(breakpointsTailwind).greaterOrEqual("md");
 
@@ -184,21 +186,22 @@ interface RowStatus {
   text: string;
 }
 
-function rowStatus(view: TokenView): RowStatus {
-  if (view.token.historyTooLong) return { label: "History too long", color: "neutral", text: "" };
-  if (!view.next) return { label: "Date unknown", color: "neutral", text: "" };
-  const status = lotStatus(view.next);
-  if (status === "longTerm")
-    return { label: "Long-term", color: "success", text: STATUS.longTerm.text };
-  const label = formatDaysLeft(view.next.daysLeft);
-  return status === "soon"
-    ? { label, color: "warning", text: STATUS.soon.text }
-    : { label, color: "neutral", text: "" };
+function countdownLabel(countdown: LotCountdown | null): string {
+  if (!countdown) return "Date unknown";
+  return countdown.isLongTerm ? "Long-term" : formatDaysLeft(countdown.daysLeft);
 }
 
-function lotLabel(lotView: LotView): string {
-  if (!lotView.countdown) return "Date unknown";
-  return lotView.countdown.isLongTerm ? "Long-term" : formatDaysLeft(lotView.countdown.daysLeft);
+function rowStatus(view: TokenView): RowStatus {
+  if (view.token.historyTooLong) return { label: "History too long", color: "neutral", text: "" };
+  const label = countdownLabel(view.next);
+  switch (lotStatus(view.next)) {
+    case "longTerm":
+      return { label, color: "success", text: STATUS.longTerm.text };
+    case "soon":
+      return { label, color: "warning", text: STATUS.soon.text };
+    default:
+      return { label, color: "neutral", text: "" };
+  }
 }
 
 const ENTRY_DELAYS = [
@@ -209,12 +212,12 @@ const ENTRY_DELAYS = [
   "[animation-delay:160ms]",
 ];
 
-const end = { class: { th: "text-end", td: "text-end" } };
+const alignEnd = { class: { th: "text-end", td: "text-end" } };
 const columns: TableColumn<TokenView>[] = [
   { id: "token", header: "Token", meta: { class: { td: "max-w-0 w-full" } } },
-  { id: "value", header: "Value", meta: end },
-  { id: "date", header: "Long-term date", meta: end },
-  { id: "status", header: "Status", meta: end },
+  { id: "value", header: "Value", meta: alignEnd },
+  { id: "date", header: "Long-term date", meta: alignEnd },
+  { id: "status", header: "Status", meta: alignEnd },
   { id: "expand", header: "", meta: { class: { td: "w-10 ps-0! text-end" } } },
 ];
 </script>

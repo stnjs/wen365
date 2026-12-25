@@ -2,15 +2,15 @@
   <slot v-if="kind === 'loading'" name="loading" />
   <slot v-else-if="kind === 'ready'" />
   <UCard v-else-if="card" class="bg-default dark:bg-app-card border-muted">
-    <UEmpty variant="naked" size="sm" v-bind="look" />
+    <UEmpty variant="naked" size="sm" v-bind="emptyState" />
   </UCard>
-  <UEmpty v-else variant="naked" size="sm" class="flex-1" v-bind="look" />
+  <UEmpty v-else variant="naked" size="sm" class="flex-1" v-bind="emptyState" />
 </template>
 
 <script setup lang="ts">
 import type { ButtonProps, EmptyProps } from "@nuxt/ui";
 import { useNow } from "@vueuse/core";
-import { lotsErrorStatus } from "~/composables/queries/useLots";
+import { lotsErrorStatus, lotsRetryAfterSeconds } from "~/composables/queries/useLots";
 import { siweConfig } from "~/config/siwe";
 
 interface LotsStateProps {
@@ -24,7 +24,7 @@ interface LotsStateProps {
   card?: boolean;
 }
 
-type Kind =
+type LotsStateKind =
   | "loading"
   | "ready"
   | "empty"
@@ -38,7 +38,7 @@ const emit = defineEmits<{ retry: [] }>();
 
 const now = useNow({ interval: 1000 });
 
-const kind = computed<Kind>(() => {
+const kind = computed<LotsStateKind>(() => {
   if (props.data) return props.data.tokens.length ? "ready" : "empty";
   if (props.fetching || !props.error) return "loading";
   switch (lotsErrorStatus(props.error)) {
@@ -54,11 +54,11 @@ const kind = computed<Kind>(() => {
 });
 
 const secondsToWait = computed<number>(() => {
-  const deadline = props.failedAt + retryAfterSeconds(props.error) * 1000;
+  const deadline = props.failedAt + lotsRetryAfterSeconds(props.error) * 1000;
   return Math.max(0, Math.ceil((deadline - now.value.getTime()) / 1000));
 });
 
-const look = computed<EmptyProps>(() => {
+const emptyState = computed<EmptyProps>(() => {
   switch (kind.value) {
     case "empty":
       return {
@@ -100,16 +100,6 @@ const look = computed<EmptyProps>(() => {
       };
   }
 });
-
-/** Seconds the endpoint asked to wait; a missing or unreadable header means its full window. */
-function retryAfterSeconds(error: unknown): number {
-  const header = (error as { response?: Response } | null)?.response?.headers.get("retry-after");
-  const seconds = Number(header);
-  return header && Number.isFinite(seconds) && seconds >= 0 ? seconds : RATE_LIMIT_WINDOW_S;
-}
-
-// The endpoint's limit counts reads per minute (ADR-0007).
-const RATE_LIMIT_WINDOW_S = 60;
 
 const tryAgain: ButtonProps = {
   label: "Try again",

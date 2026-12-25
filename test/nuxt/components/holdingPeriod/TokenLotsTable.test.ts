@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import TokenLotsTable from "~/components/holdingPeriod/TokenLotsTable.vue";
 import { viewTokens } from "~/components/holdingPeriod/holdingPeriodView";
+import { makeDatedLot, makeUndatedLot } from "../../../factories/lots";
 
 // Intent: the dashboard card contract, AC-2 — the Holding period page's table
 // puts upcoming Tokens first (soonest first), then all-long-term, then those
@@ -21,7 +22,8 @@ const uiStubs = {
   UButton: { props: ["label", "icon"], template: '<button type="button">{{ label }}</button>' },
   UUser: {
     props: ["name", "description", "avatar"],
-    template: "<div><span>{{ name }}</span> <span>{{ description }}</span></div>",
+    template:
+      '<div><span data-testid="token-name">{{ name }}</span> <span>{{ description }}</span></div>',
   },
   UBadge: {
     inheritAttrs: false,
@@ -33,14 +35,15 @@ const uiStubs = {
     template: '<div role="progressbar" :aria-valuenow="modelValue" :data-color="color" />',
   },
   // Keeps the parts of UTable's interface the table uses: `data`, `columns`,
-  // `v-model:expanded` keyed by row index, `<column id>-cell` and `expanded`
-  // slots with a row that knows whether it is expanded and can toggle.
+  // `v-model:expanded` keyed by row id (`getRowId`, else the row index),
+  // `<column id>-cell` and `expanded` slots with a row that knows whether it
+  // is expanded and can toggle.
   UTable: {
-    props: ["data", "columns", "expanded"],
+    props: ["data", "columns", "expanded", "getRowId"],
     emits: ["update:expanded"],
     methods: {
       row(this: StubTable, original: unknown, index: number) {
-        const id = String(index);
+        const id = this.getRowId ? this.getRowId(original, index) : String(index);
         const expanded = this.expanded ?? {};
         return {
           id,
@@ -57,7 +60,7 @@ const uiStubs = {
             <slot :name="column.id + '-cell'" :row="row(original, index)" />
           </td>
         </tr>
-        <tr v-if="expanded?.[String(index)]" data-testid="token-lots">
+        <tr v-if="row(original, index).getIsExpanded()" data-testid="token-lots">
           <td><slot name="expanded" :row="row(original, index)" /></td>
         </tr>
       </template>
@@ -67,24 +70,9 @@ const uiStubs = {
 
 interface StubTable {
   expanded?: Record<string, boolean>;
+  getRowId?: (original: unknown, index: number) => string;
   $emit: (event: "update:expanded", value: Record<string, boolean>) => void;
 }
-
-const localNoon = (date: string) => new Date(`${date}T12:00:00`).toISOString();
-
-const dated = (
-  purchaseDate: string,
-  amount: number,
-  value: number,
-  origin: DatedLotOrigin = "transfer",
-): LotDto => ({ acquiredAt: localNoon(purchaseDate), origin, amount, value });
-
-const undated = (amount: number, value: number): LotDto => ({
-  acquiredAt: null,
-  origin: "unknown",
-  amount,
-  value,
-});
 
 function base(name: string, network: NetworkId, tokenBalance: number, tokenValue: number) {
   return {
@@ -139,16 +127,16 @@ describe("TokenLotsTable", () => {
 
   it("orders upcoming Tokens soonest first, then all-long-term, then undated, ties to the larger value", async () => {
     const wrapper = await mountTable([
-      token("Later", [dated("2026-06-01", 1, 50)]),
-      token("Soon small", [dated("2026-01-10", 1, 20)]),
-      token("Held small", [dated("2024-01-10", 1, 10)]),
-      token("Unknown", [undated(1, 300)]),
-      token("Held large", [dated("2024-01-10", 1, 500)]),
+      token("Later", [makeDatedLot("2026-06-01", 1, 50)]),
+      token("Soon small", [makeDatedLot("2026-01-10", 1, 20)]),
+      token("Held small", [makeDatedLot("2024-01-10", 1, 10)]),
+      token("Unknown", [makeUndatedLot(1, 300)]),
+      token("Held large", [makeDatedLot("2024-01-10", 1, 500)]),
       tooLongToken("Too long", 40),
-      token("Soon large", [dated("2026-01-10", 1, 900)]),
+      token("Soon large", [makeDatedLot("2026-01-10", 1, 900)]),
     ]);
 
-    expect(rows(wrapper).map(r => r.find("span").text())).toEqual([
+    expect(rows(wrapper).map(r => r.find("[data-testid='token-name']").text())).toEqual([
       "Soon large",
       "Soon small",
       "Later",
@@ -160,10 +148,20 @@ describe("TokenLotsTable", () => {
   });
 
   it.each([
-    ["an upcoming Lot within 90 days", [dated("2026-01-10", 1, 20)], "17 days left", "warning"],
-    ["an upcoming Lot further out", [dated("2026-06-01", 1, 20)], "159 days left", "neutral"],
-    ["only long-term Lots", [dated("2024-01-10", 1, 20)], "Long-term", "success"],
-    ["no dated Lot", [undated(1, 20)], "Date unknown", "neutral"],
+    [
+      "an upcoming Lot within 90 days",
+      [makeDatedLot("2026-01-10", 1, 20)],
+      "17 days left",
+      "warning",
+    ],
+    [
+      "an upcoming Lot further out",
+      [makeDatedLot("2026-06-01", 1, 20)],
+      "159 days left",
+      "neutral",
+    ],
+    ["only long-term Lots", [makeDatedLot("2024-01-10", 1, 20)], "Long-term", "success"],
+    ["no dated Lot", [makeUndatedLot(1, 20)], "Date unknown", "neutral"],
   ])("labels a Token with %s by its status", async (_case, lots, label, color) => {
     const wrapper = await mountTable([token("Coin", lots)]);
 
@@ -179,25 +177,31 @@ describe("TokenLotsTable", () => {
     expect(rowOf(wrapper, "Busy").find("[data-testid='badge']").text()).toBe("History too long");
   });
 
-  it("shows the soonest upcoming Long-term date, else the oldest Lot's, else a dash", async () => {
-    const wrapper = await mountTable([
-      token("Upcoming", [
-        dated("2024-03-01", 1, 5),
-        dated("2026-06-01", 1, 5),
-        dated("2026-01-10", 1, 5),
-      ]),
-      token("Held", [dated("2024-03-01", 1, 5), dated("2025-02-10", 1, 5)]),
-      token("Unknown", [undated(1, 5)]),
-    ]);
+  it.each([
+    [
+      "the soonest upcoming Long-term date",
+      [
+        makeDatedLot("2024-03-01", 1, 5),
+        makeDatedLot("2026-06-01", 1, 5),
+        makeDatedLot("2026-01-10", 1, 5),
+      ],
+      "Jan 11, 2027",
+    ],
+    [
+      "the oldest Lot's Long-term date once all are long-term",
+      [makeDatedLot("2024-03-01", 1, 5), makeDatedLot("2025-02-10", 1, 5)],
+      "Mar 2, 2025",
+    ],
+    ["a dash without a dated Lot", [makeUndatedLot(1, 5)], "–"],
+  ])("shows %s in the date column", async (_case, lots, date) => {
+    const wrapper = await mountTable([token("Coin", lots)]);
 
-    expect(rowOf(wrapper, "Upcoming").text()).toContain("Jan 11, 2027");
-    expect(rowOf(wrapper, "Held").text()).toContain("Mar 2, 2025");
-    expect(rowOf(wrapper, "Unknown").text()).toContain("–");
+    expect(rowOf(wrapper, "Coin").text()).toContain(date);
   });
 
   it("lists an expanded Token's Lots oldest first with days left or long-term", async () => {
     const wrapper = await mountTable([
-      token("Coin", [dated("2024-03-01", 2, 40), dated("2026-01-10", 0.5, 10)]),
+      token("Coin", [makeDatedLot("2024-03-01", 2, 40), makeDatedLot("2026-01-10", 0.5, 10)]),
     ]);
 
     expect(lotsText(wrapper)).toMatch(
@@ -206,7 +210,7 @@ describe("TokenLotsTable", () => {
   });
 
   it("shows how much of an upcoming Lot's Holding period is served", async () => {
-    const wrapper = await mountTable([token("Coin", [dated("2026-01-10", 1, 10)])]);
+    const wrapper = await mountTable([token("Coin", [makeDatedLot("2026-01-10", 1, 10)])]);
 
     vi.advanceTimersToNextFrame();
     await wrapper.vm.$nextTick();
@@ -214,9 +218,38 @@ describe("TokenLotsTable", () => {
     expect(wrapper.find("[role='progressbar']").attributes("aria-valuenow")).toBe("95");
   });
 
+  // Bug fixed: the bar kept the share it had on mount when the Lots changed.
+  it("moves a Lot's bar when its served share changes", async () => {
+    const wrapper = await mountTable([token("Coin", [makeDatedLot("2026-01-10", 1, 10)])]);
+    vi.advanceTimersToNextFrame();
+    await wrapper.vm.$nextTick();
+
+    await wrapper.setProps({
+      views: viewTokens([token("Coin", [makeDatedLot("2026-06-01", 1, 10)])], new Date()),
+    });
+
+    expect(wrapper.find("[role='progressbar']").attributes("aria-valuenow")).toBe("57");
+  });
+
+  // Bug fixed: the open row was the first row by position, so another Token
+  // opened when the order changed, as it can at midnight.
+  it("keeps the first Token open when the rows reorder", async () => {
+    const first = token("First", [makeDatedLot("2026-01-10", 1, 10)]);
+    const second = token("Second", [makeDatedLot("2026-06-01", 1, 10)]);
+    const wrapper = await mountTable([first, second]);
+
+    await wrapper.setProps({ views: viewTokens([second, first], new Date()).reverse() });
+
+    expect(lotsText(wrapper)).toContain("FIRS");
+    expect(wrapper.findAll("[data-testid='token-lots']")).toHaveLength(1);
+  });
+
   it("names how each Lot arrived", async () => {
     const wrapper = await mountTable([
-      token("Coin", [dated("2024-03-01", 2, 40, "bridge"), dated("2026-01-10", 0.5, 10)]),
+      token("Coin", [
+        makeDatedLot("2024-03-01", 2, 40, "bridge"),
+        makeDatedLot("2026-01-10", 0.5, 10),
+      ]),
     ]);
 
     const text = lotsText(wrapper);
@@ -225,15 +258,13 @@ describe("TokenLotsTable", () => {
     expect(text).toContain("Jan 10, 2026 · arrived by transfer");
   });
 
-  it("says since when a Lot is long-term, or on which date it will be", async () => {
-    const wrapper = await mountTable([
-      token("Coin", [dated("2024-03-01", 2, 40, "bridge"), dated("2026-01-10", 0.5, 10)]),
-    ]);
+  it.each([
+    ["a long-term Lot", makeDatedLot("2024-03-01", 2, 40), "Long-term since Mar 2, 2025"],
+    ["an upcoming Lot", makeDatedLot("2026-01-10", 0.5, 10), "Long-term on Jan 11, 2027"],
+  ])("dates the day %s turns long-term", async (_case, lot, line) => {
+    const wrapper = await mountTable([token("Coin", [lot])]);
 
-    const text = lotsText(wrapper);
-
-    expect(text).toContain("Long-term since Mar 2, 2025");
-    expect(text).toContain("Long-term on Jan 11, 2027");
+    expect(lotsText(wrapper)).toContain(line);
   });
 
   it.each([
@@ -266,7 +297,9 @@ describe("TokenLotsTable", () => {
   );
 
   it("says a Lot the transfer history does not explain has no date", async () => {
-    const wrapper = await mountTable([token("Coin", [dated("2024-03-01", 2, 40), undated(1, 20)])]);
+    const wrapper = await mountTable([
+      token("Coin", [makeDatedLot("2024-03-01", 2, 40), makeUndatedLot(1, 20)]),
+    ]);
 
     const text = lotsText(wrapper);
 

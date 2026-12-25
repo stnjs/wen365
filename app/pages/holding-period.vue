@@ -14,10 +14,7 @@
       </template>
 
       <template #body>
-        <ConnectWalletPrompt
-          v-if="!address && !isDemoMode"
-          description="Connect your wallet to see your lots"
-        />
+        <ConnectWalletPrompt v-if="!address && !isDemoMode" />
         <HoldingPeriodPanel v-else :address="address" :demo="showDemo" />
       </template>
     </UDashboardPanel>

@@ -1,5 +1,9 @@
 import { daysBetween, type CalendarDate, type LotCountdown } from "#shared/utils/holdingPeriod";
-import type { UpcomingLot } from "~/components/holdingPeriod/holdingPeriodView";
+import {
+  formatDaysLeft,
+  tokenKey,
+  type UpcomingLot,
+} from "~/components/holdingPeriod/holdingPeriodView";
 
 /** Upcoming Lots of one Token on one Network whose Long-term dates share a calendar month. */
 export interface TimelineMark {
@@ -36,13 +40,11 @@ export interface TimelineAxis {
   ticks: TimelineTick[];
 }
 
-const laneKey = (lot: UpcomingLot) => `${lot.token.network}:${lot.token.tokenAddress ?? "native"}`;
-
 /** Marks soonest first; `lots` must come soonest first, as `upcomingLots` gives them. */
 export function timelineMarks(lots: UpcomingLot[]): TimelineMark[] {
   const marks = new Map<string, TimelineMark>();
   for (const lot of lots) {
-    const key = `${laneKey(lot)}:${lot.countdown.longTermDate.slice(0, 7)}`;
+    const key = `${tokenKey(lot.token)}:${lot.countdown.longTermDate.slice(0, 7)}`;
     const mark = marks.get(key);
     if (mark) {
       mark.last = lot.countdown;
@@ -69,7 +71,7 @@ export function timelineMarks(lots: UpcomingLot[]): TimelineMark[] {
 export function timelineLanes(marks: TimelineMark[]): TimelineLane[] {
   const lanes = new Map<string, TimelineLane>();
   for (const mark of marks) {
-    const key = `${mark.token.network}:${mark.token.tokenAddress ?? "native"}`;
+    const key = tokenKey(mark.token);
     const lane = lanes.get(key) ?? { key, token: mark.token, marks: [] };
     lane.marks.push(mark);
     lanes.set(key, lane);
@@ -153,6 +155,6 @@ export function formatMarkDate(mark: TimelineMark, withYear = false): string {
 export function formatMarkDaysLeft(mark: TimelineMark): string {
   const { daysLeft: first } = mark.first;
   const { daysLeft: last } = mark.last;
-  if (first === last) return first === 1 ? "1 day left" : `${first} days left`;
+  if (first === last) return formatDaysLeft(first);
   return `${first}–${last} days left`;
 }

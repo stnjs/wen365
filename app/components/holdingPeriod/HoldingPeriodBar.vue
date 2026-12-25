@@ -29,23 +29,19 @@ import {
   STATUS,
   STATUS_ORDER,
   formatWholeUsd,
-  type BucketSums,
+  type StatusSums,
 } from "~/components/holdingPeriod/holdingPeriodView";
 
 interface HoldingPeriodBarProps {
-  sums: BucketSums;
+  sums: StatusSums;
   large?: boolean;
 }
 
 const props = defineProps<HoldingPeriodBarProps>();
 
-const built = ref<boolean>(false);
+const filled = ref<boolean>(false);
 
 const total = computed<number>(() => STATUS_ORDER.reduce((sum, key) => sum + props.sums[key], 0));
-
-// Segments start empty and fill left to right once; the theme drops the
-// transition under reduced motion, so they then appear filled at once.
-const DELAYS = ["delay-0", "delay-150", "delay-300", "delay-450"];
 
 const items = computed<ProgressGroupItem[]>(() =>
   STATUS_ORDER.map((key, index) => ({
@@ -54,14 +50,18 @@ const items = computed<ProgressGroupItem[]>(() =>
     amount: formatWholeUsd(props.sums[key]),
     text: STATUS[key].text,
     color: STATUS[key].color,
-    value: built.value ? props.sums[key] : 0,
+    value: filled.value ? props.sums[key] : 0,
     ui: { segment: `duration-500 motion-reduce:delay-0 ${DELAYS[index]}` },
   })),
 );
 
+// Segments start empty and fill left to right once; the theme drops the
+// transition under reduced motion, so they then appear filled at once.
+const DELAYS = ["delay-0", "delay-150", "delay-300", "delay-450"];
+
 onMounted(() => {
   // Two frames: the first paints the empty segments, so the second's widths
   // transition instead of appearing filled.
-  requestAnimationFrame(() => requestAnimationFrame(() => (built.value = true)));
+  requestAnimationFrame(() => requestAnimationFrame(() => (filled.value = true)));
 });
 </script>

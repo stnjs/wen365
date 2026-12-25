@@ -48,7 +48,7 @@ export interface UpcomingLot extends LotView {
   countdown: LotCountdown;
 }
 
-export type BucketSums = Record<LotStatus, number>;
+export type StatusSums = Record<LotStatus, number>;
 
 const GROUP_ORDER: Record<TokenGroup, number> = { upcoming: 0, longTerm: 1, undated: 2 };
 
@@ -58,15 +58,20 @@ export function lotStatus(countdown: LotCountdown | null): LotStatus {
   return countdown.daysLeft <= SOON_DAYS ? "soon" : "later";
 }
 
+/** One Token on one Network; the timeline's lanes and the table's rows key on it. */
+export function tokenKey(token: TokenLotsDto): string {
+  return `${token.network}:${token.tokenAddress ?? "native"}`;
+}
+
 /**
  * One view per Token: upcoming soonest first, then all-long-term, then
- * undated; ties go to the larger value. Dates are read in `timeZone`, the
- * browser's own when omitted.
+ * undated; ties go to the larger value. Dates are read in the browser's time
+ * zone.
  */
-export function viewTokens(tokens: TokenLotsDto[], now: Date, timeZone?: string): TokenView[] {
+export function viewTokens(tokens: TokenLotsDto[], now: Date): TokenView[] {
   const views = tokens.map((token): TokenView => {
     const lots = (token.historyTooLong ? [] : token.lots).map((lot): LotView => {
-      const countdown = lot.acquiredAt ? lotCountdown(lot.acquiredAt, now, timeZone) : null;
+      const countdown = lot.acquiredAt ? lotCountdown(lot.acquiredAt, now) : null;
       return { lot, countdown, status: lotStatus(countdown) };
     });
     const dated = lots.flatMap(l => (l.countdown ? [l.countdown] : []));
@@ -75,7 +80,7 @@ export function viewTokens(tokens: TokenLotsDto[], now: Date, timeZone?: string)
       .sort((a, b) => a.daysLeft - b.daysLeft)
       .at(0);
     return {
-      key: `${token.network}:${token.tokenAddress ?? "native"}`,
+      key: tokenKey(token),
       token,
       lots,
       group: pending ? "upcoming" : dated.length > 0 ? "longTerm" : "undated",
@@ -94,8 +99,8 @@ export function viewTokens(tokens: TokenLotsDto[], now: Date, timeZone?: string)
 }
 
 /** Today's value per status; a too-long Token counts as undated at its whole value. */
-export function bucketSums(views: TokenView[]): BucketSums {
-  const sums: BucketSums = { longTerm: 0, soon: 0, later: 0, undated: 0 };
+export function sumsByStatus(views: TokenView[]): StatusSums {
+  const sums: StatusSums = { longTerm: 0, soon: 0, later: 0, undated: 0 };
   for (const view of views) {
     if (view.token.historyTooLong) sums.undated += view.token.tokenValue;
     for (const { lot, status } of view.lots) sums[status] += lot.value;

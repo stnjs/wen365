@@ -1,6 +1,6 @@
 <template>
   <UProgress
-    :model-value="shown"
+    :model-value="filled ? percent : 0"
     :max="100"
     size="sm"
     :color="color"
@@ -17,13 +17,14 @@ interface LotProgressProps {
   color: string;
 }
 
-const props = defineProps<LotProgressProps>();
+defineProps<LotProgressProps>();
 
-// Starts empty and fills to `percent` on the next frame, so the bar grows in;
-// the theme drops the transition under reduced motion.
-const shown = ref<number>(0);
+// Starts empty and fills to `percent` on the next frame, so the bar grows in,
+// then follows `percent` when the Lots change; the theme drops the transition
+// under reduced motion.
+const filled = ref<boolean>(false);
 
 onMounted(() => {
-  requestAnimationFrame(() => (shown.value = props.percent));
+  requestAnimationFrame(() => (filled.value = true));
 });
 </script>

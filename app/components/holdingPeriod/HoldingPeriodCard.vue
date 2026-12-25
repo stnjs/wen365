@@ -96,22 +96,15 @@
 </template>
 
 <script setup lang="ts">
-import { useNow } from "@vueuse/core";
-import { useLots } from "~/composables/queries/useLots";
+import { useLotViews } from "~/composables/useLotViews";
 import HoldingPeriodBar from "~/components/holdingPeriod/HoldingPeriodBar.vue";
 import LotsState from "~/components/holdingPeriod/LotsState.vue";
 import {
   STATUS,
-  bucketSums,
   formatCalendarDate,
   formatDaysLeft,
   networkName,
   tokenSymbol,
-  upcomingLots,
-  viewTokens,
-  type BucketSums,
-  type TokenView,
-  type UpcomingLot,
 } from "~/components/holdingPeriod/holdingPeriodView";
 import { formatBalance } from "~/utils/numberFormatters";
 
@@ -122,17 +115,10 @@ interface HoldingPeriodCardProps {
 
 const props = defineProps<HoldingPeriodCardProps>();
 
-// Days left change at midnight; a minute's delay is invisible.
-const now = useNow({ interval: 60_000 });
-
-const { data, error, isFetching, errorUpdatedAt, refetch } = useLots(
+const { data, error, isFetching, errorUpdatedAt, refetch, sums, upcoming } = useLotViews(
   computed<string | null | undefined>(() => props.address),
-  { demo: computed<boolean>(() => props.demo ?? false) },
+  computed<boolean>(() => props.demo ?? false),
 );
-
-const views = computed<TokenView[]>(() => viewTokens(data.value?.tokens ?? [], now.value));
-const sums = computed<BucketSums>(() => bucketSums(views.value));
-const upcoming = computed<UpcomingLot[]>(() => upcomingLots(views.value));
 
 // Rows slide in one after another; past the sixth, which sits below the fold of
 // a full card, the rest share the last delay instead of trailing for seconds.
