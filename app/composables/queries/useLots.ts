@@ -60,10 +60,23 @@ export const useLots = (
   });
 
   // AppKit's sign-in refreshes the Session state when it succeeds; a read
-  // refused for want of a Session then has a Session to try with.
-  watch(user, () => {
+  // refused for want of a Session then has a Session to try with. A read still
+  // under way at that moment went out without it, so its refusal, when it
+  // comes, earns the same one more read. One per Session change: a server that
+  // keeps refusing gets no loop of reads.
+  let readOutlivedSessionChange = false;
+  const refetchIfRefused = () => {
     const status = lotsErrorStatus(query.error.value);
     if (status === 401 || status === 403) void query.refetch();
+  };
+  watch(user, () => {
+    if (query.isFetching.value) readOutlivedSessionChange = true;
+    else refetchIfRefused();
+  });
+  watch(query.isFetching, fetching => {
+    if (fetching || !readOutlivedSessionChange) return;
+    readOutlivedSessionChange = false;
+    refetchIfRefused();
   });
 
   return query;

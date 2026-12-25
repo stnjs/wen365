@@ -139,6 +139,40 @@ describe("useLots", () => {
     expect(api().data.value).toEqual(lots);
   });
 
+  it("reads again when a read under way at sign-in is refused", async () => {
+    const lots: LotsDto = { tokens: [] };
+    let answerFirstRead!: (response: Response) => void;
+    network
+      .mockImplementationOnce(() => new Promise(resolve => (answerFirstRead = resolve)))
+      .mockImplementationOnce(async () => answer(200, lots));
+
+    const { api } = await mountConsumer(makeClient(), ADDRESS);
+    await flushPromises();
+    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    await flushPromises();
+    answerFirstRead(refused(401));
+    await flushPromises();
+
+    expect(network).toHaveBeenCalledTimes(2);
+    expect(api().data.value).toEqual(lots);
+  });
+
+  it("reads once more after sign-in when the server keeps refusing", async () => {
+    let answerFirstRead!: (response: Response) => void;
+    network
+      .mockImplementationOnce(() => new Promise(resolve => (answerFirstRead = resolve)))
+      .mockImplementation(async () => refused(401));
+
+    await mountConsumer(makeClient(), ADDRESS);
+    await flushPromises();
+    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    await flushPromises();
+    answerFirstRead(refused(401));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(network).toHaveBeenCalledTimes(2);
+  });
+
   it("gives up after a second read for a 5xx answer", async () => {
     network.mockImplementation(async () => refused(500));
 
