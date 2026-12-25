@@ -117,7 +117,7 @@ describe("useLots", () => {
 
     const { api } = await mountConsumer(makeClient(), ADDRESS);
     await flushPromises();
-    useUserSession().session.value = { user: { address: ADDRESS, chainId: 1 } };
+    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
     await flushPromises();
 
     expect(mockFetch).toHaveBeenCalledTimes(2);
