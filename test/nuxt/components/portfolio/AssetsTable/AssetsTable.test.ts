@@ -1,9 +1,9 @@
 // Reproduction for issue #41: the Assets table pagination control falls out of
 // sync with the rows shown after a search or a sort started from page 2.
 // Real UTable and UPagination run here, because the bug is between the two.
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
-import type { VueWrapper } from "@vue/test-utils";
+import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { defineComponent, h } from "vue";
 import { UApp } from "#components";
 import AssetsTable from "~/components/portfolio/AssetsTable/AssetsTable.vue";
@@ -52,8 +52,9 @@ const PAGE_1 = ["ETH", "WETH", "USDC", "WBTC", "LINK", "OP", "ARB", "POL", "UNI"
 const PAGE_2 = ["DAI", "USDT", "MKR", "CRV", "LDO", "SNX", "COMP", "GRT", "SUSHI", "BAL"];
 const ASC_PAGE_1 = ["SHIB", "PEPE", "RPL", "ENS", "YFI", "BAL", "SUSHI", "GRT", "COMP", "SNX"];
 
-const flush = () => new Promise(resolve => setTimeout(resolve, 0));
-const afterDebounce = () => new Promise(resolve => setTimeout(resolve, 350));
+const flush = flushPromises;
+// Past the component's 300 ms search debounce.
+const afterDebounce = () => vi.advanceTimersByTimeAsync(350);
 
 function shownSymbols(wrapper: VueWrapper): string[] {
   return wrapper
@@ -94,6 +95,13 @@ async function mountTable() {
 }
 
 describe("AssetsTable pagination (issue #41)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("highlights page 1 after a search is cleared from page 2", async () => {
     const wrapper = await mountTable();
     await clickPage(wrapper, 2);
@@ -122,8 +130,8 @@ describe("AssetsTable pagination (issue #41)", () => {
     const wrapper = await mountTable();
     await clickPage(wrapper, 2);
 
-    const valueHeader = wrapper.find("thead button");
-    expect(valueHeader.text()).toBe("Value");
+    const valueHeader = wrapper.findAll("thead button").find(b => b.text() === "Value");
+    if (!valueHeader) throw new Error("Value header not found");
     await valueHeader.trigger("click");
     await flush();
 
