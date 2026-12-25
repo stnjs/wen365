@@ -436,6 +436,17 @@ it("does not fetch when address is null", async () => {
 });
 ```
 
+When a test counts requests or reads the error a failed request throws (a retry rule, a per-IP limit, `Retry-After`), stand in the network under the real client instead. `$fetch` is ofetch, which retries a GET once by itself on a 408, 409, 425, 429 or 5xx answer and on a lost connection; a `$fetch` stand-in hides those reads. `useLots.test.ts` and `LotsState.test.ts` do this:
+
+```ts
+const { network, client } = await vi.hoisted(async () => {
+  const { createFetch } = await import("ofetch");
+  const network = vi.fn<typeof fetch>();
+  return { network, client: createFetch({ fetch: network }) };
+});
+mockNuxtImport("$fetch", () => client);
+```
+
 **Component testing pattern (§4).** Stub external UI primitives to expose semantic attributes (the `uiStubs` object in §4); render real DOM otherwise.
 
 ```ts

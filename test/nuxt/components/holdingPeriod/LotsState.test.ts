@@ -11,13 +11,15 @@ import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue"
 // wallet, which opens the wallet's sign-in. The page shows the same states
 // through the same component, so the card stands for both.
 //
-// $fetch and AppKit's sign-in sit at the process boundary: one is the server,
-// the other the wallet.
-const { mockFetch, mockSignIn } = vi.hoisted(() => ({
-  mockFetch: vi.fn(),
-  mockSignIn: vi.fn(),
-}));
-mockNuxtImport("$fetch", () => mockFetch);
+// The network under the real $fetch client and AppKit's sign-in sit at the
+// process boundary: one is the server, the other the wallet. The client runs,
+// so the card reads the status and Retry-After from the error it really throws.
+const { network, client, mockSignIn } = await vi.hoisted(async () => {
+  const { createFetch } = await import("ofetch");
+  const network = vi.fn<typeof fetch>();
+  return { network, client: createFetch({ fetch: network }), mockSignIn: vi.fn() };
+});
+mockNuxtImport("$fetch", () => client);
 vi.mock("@reown/appkit-siwe", async original => ({
   ...(await original<typeof import("@reown/appkit-siwe")>()),
   createSIWEConfig: () => ({ signIn: mockSignIn }),
@@ -48,12 +50,15 @@ const uiStubs = {
   },
 };
 
-function httpError(status: number, headers: Record<string, string> = {}) {
-  return Object.assign(new Error(`HTTP ${status}`), {
-    statusCode: status,
-    response: new Response(null, { status, headers }),
+function answer(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
   });
 }
+
+const refused = (status: number, headers: Record<string, string> = {}) =>
+  answer(status, { statusCode: status, message: "Refused" }, headers);
 
 async function mountCard() {
   const queryClient = new QueryClient();
@@ -84,7 +89,7 @@ describe("LotsState", () => {
   });
 
   it("shows a skeleton while the Lots load", async () => {
-    mockFetch.mockReturnValue(new Promise(() => {}));
+    network.mockReturnValue(new Promise(() => {}));
 
     const wrapper = await mountCard();
 
@@ -92,7 +97,7 @@ describe("LotsState", () => {
   });
 
   it("says no tokens yet for an empty answer", async () => {
-    mockFetch.mockResolvedValue({ tokens: [] });
+    network.mockImplementation(async () => answer(200, { tokens: [] }));
 
     const wrapper = await mountCard();
 
@@ -100,20 +105,20 @@ describe("LotsState", () => {
   });
 
   it("reads again when Try again is pressed after a failed read", async () => {
-    mockFetch.mockRejectedValue(httpError(500));
+    network.mockImplementation(async () => refused(500));
     const wrapper = await mountCard();
     await vi.advanceTimersByTimeAsync(1000);
     expect(wrapper.text()).toContain("Couldn’t load your lots");
-    const calls = mockFetch.mock.calls.length;
+    const calls = network.mock.calls.length;
 
     await button(wrapper, "Try again")?.trigger("click");
     await flushPromises();
 
-    expect(mockFetch.mock.calls.length).toBe(calls + 1);
+    expect(network.mock.calls.length).toBe(calls + 1);
   });
 
   it("counts down the seconds Retry-After asks for", async () => {
-    mockFetch.mockRejectedValue(httpError(429, { "Retry-After": "42" }));
+    network.mockImplementation(async () => refused(429, { "Retry-After": "42" }));
     const wrapper = await mountCard();
 
     await vi.advanceTimersByTimeAsync(41_000);
@@ -123,7 +128,7 @@ describe("LotsState", () => {
   });
 
   it("offers Try again once Retry-After has passed", async () => {
-    mockFetch.mockRejectedValue(httpError(429, { "Retry-After": "42" }));
+    network.mockImplementation(async () => refused(429, { "Retry-After": "42" }));
     const wrapper = await mountCard();
 
     await vi.advanceTimersByTimeAsync(42_000);
@@ -132,7 +137,7 @@ describe("LotsState", () => {
   });
 
   it("waits the limit's 60-second window when Retry-After is missing", async () => {
-    mockFetch.mockRejectedValue(httpError(429));
+    network.mockImplementation(async () => refused(429));
 
     const wrapper = await mountCard();
 
@@ -143,7 +148,7 @@ describe("LotsState", () => {
     [401, "Your session has expired"],
     [403, "Your session is for another wallet"],
   ])("asks the wallet to sign in again after a %i answer", async (status, title) => {
-    mockFetch.mockRejectedValue(httpError(status));
+    network.mockImplementation(async () => refused(status));
     mockSignIn.mockResolvedValue({ address: ADDRESS, chainId: 1 });
     const wrapper = await mountCard();
     expect(wrapper.text()).toContain(title);

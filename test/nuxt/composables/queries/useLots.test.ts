@@ -8,19 +8,29 @@ import { useLots } from "~/composables/queries/useLots";
 // Intent: the dashboard card contract, AC-5 — the card and page share one read
 // of /api/portfolio/:address/lots for 10 minutes, a 4xx answer is never retried
 // and a 5xx answer is retried once at most, so a load spends at most two of the
-// endpoint's ten reads a minute. $fetch is the process boundary (see
-// usePortfolio.test.ts for why it is mocked through mockNuxtImport).
-const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
-mockNuxtImport("$fetch", () => mockFetch);
+// endpoint's ten reads a minute (ADR-0007).
+//
+// $fetch is the real HTTP client Nuxt ships (ofetch) with the network under it
+// stood in, so a retry inside the client counts as a read, as the endpoint's
+// per-IP limit counts it. A stand-in for $fetch itself hid the client's own retry.
+const { network, client } = await vi.hoisted(async () => {
+  const { createFetch } = await import("ofetch");
+  const network = vi.fn<typeof fetch>();
+  return { network, client: createFetch({ fetch: network }) };
+});
+mockNuxtImport("$fetch", () => client);
 
 const ADDRESS = "0x0000000000000000000000000000000000000001";
+const LOTS_URL = `/api/portfolio/${ADDRESS}/lots`;
 
-function httpError(status: number) {
-  return Object.assign(new Error(`HTTP ${status}`), {
-    statusCode: status,
-    response: new Response(null, { status }),
+function answer(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
   });
 }
+
+const refused = (status: number) => answer(status, { statusCode: status, message: "Refused" });
 
 function makeClient() {
   // The app's own client keeps TanStack's defaults; the Lots query must set its
@@ -60,12 +70,12 @@ describe("useLots", () => {
 
   it("reads the Lots of the connected Address", async () => {
     const lots: LotsDto = { tokens: [] };
-    mockFetch.mockResolvedValue(lots);
+    network.mockImplementation(async () => answer(200, lots));
 
     const { api } = await mountConsumer(makeClient(), ADDRESS);
     await flushPromises();
 
-    expect(mockFetch).toHaveBeenCalledWith(`/api/portfolio/${ADDRESS}/lots`);
+    expect(network).toHaveBeenCalledWith(LOTS_URL, expect.anything());
     expect(api().data.value).toEqual(lots);
   });
 
@@ -73,19 +83,19 @@ describe("useLots", () => {
     await mountConsumer(makeClient(), null);
     await flushPromises();
 
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
   });
 
   it("reads nothing in demo mode", async () => {
     const { api } = await mountConsumer(makeClient(), ADDRESS, true);
     await flushPromises();
 
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
     expect(api().data.value?.tokens.length).toBeGreaterThan(0);
   });
 
   it("shares one read between the card and the page for 10 minutes", async () => {
-    mockFetch.mockResolvedValue({ tokens: [] });
+    network.mockImplementation(async () => answer(200, { tokens: [] }));
     const queryClient = makeClient();
 
     const card = await mountConsumer(queryClient, ADDRESS);
@@ -98,59 +108,63 @@ describe("useLots", () => {
     window.dispatchEvent(new Event("focus"));
     await flushPromises();
 
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(network).toHaveBeenCalledTimes(1);
   });
 
-  it.each([401, 403, 429])("does not retry a %i answer", async status => {
-    mockFetch.mockRejectedValue(httpError(status));
+  it.each([401, 403, 429])("reads once for a %i answer", async status => {
+    network.mockImplementation(async () => refused(status));
 
     const { api } = await mountConsumer(makeClient(), ADDRESS);
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(network).toHaveBeenCalledTimes(1);
     expect(api().isError.value).toBe(true);
   });
 
   it("reads again after a refused read once the person signs in", async () => {
     const lots: LotsDto = { tokens: [] };
-    mockFetch.mockRejectedValueOnce(httpError(401)).mockResolvedValueOnce(lots);
+    network
+      .mockImplementationOnce(async () => refused(401))
+      .mockImplementationOnce(async () => answer(200, lots));
 
     const { api } = await mountConsumer(makeClient(), ADDRESS);
     await flushPromises();
     useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
     await flushPromises();
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(network).toHaveBeenCalledTimes(2);
     expect(api().data.value).toEqual(lots);
   });
 
-  it("retries a 5xx answer once, then reports the error", async () => {
-    mockFetch.mockRejectedValue(httpError(500));
+  it("reads twice for a 5xx answer, then reports the error", async () => {
+    network.mockImplementation(async () => refused(500));
 
     const { api } = await mountConsumer(makeClient(), ADDRESS);
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(network).toHaveBeenCalledTimes(2);
     expect(api().isError.value).toBe(true);
   });
 
-  it("retries a failure with no answer once", async () => {
-    mockFetch.mockRejectedValue(new TypeError("Failed to fetch"));
+  it("reads twice when no answer comes back", async () => {
+    network.mockRejectedValue(new TypeError("Failed to fetch"));
 
     await mountConsumer(makeClient(), ADDRESS);
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(network).toHaveBeenCalledTimes(2);
   });
 
   it("shows the Lots when the retry after a 5xx answer succeeds", async () => {
     const lots: LotsDto = { tokens: [] };
-    mockFetch.mockRejectedValueOnce(httpError(502)).mockResolvedValueOnce(lots);
+    network
+      .mockImplementationOnce(async () => refused(502))
+      .mockImplementationOnce(async () => answer(200, lots));
 
     const { api } = await mountConsumer(makeClient(), ADDRESS);
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(network).toHaveBeenCalledTimes(2);
     expect(api().data.value).toEqual(lots);
   });
 });
