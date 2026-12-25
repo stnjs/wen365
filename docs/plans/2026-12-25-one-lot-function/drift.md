@@ -11,7 +11,7 @@ path: full
 | AC-2 | amended   |         |
 | AC-3 | delivered |         |
 | AC-4 | delivered |         |
-| AC-5 | delivered |         |
+| AC-5 | amended   |         |
 | AC-6 | delivered |         |
 
 ## Added
