@@ -53,6 +53,9 @@ export const useLots = (
     },
     enabled: computed<boolean>(() => isDemo.value || !!connectedAddress.value),
     staleTime: LOTS_STALE_MS,
+    // staleTime alone keeps no answer once neither the card nor the page shows
+    // it: TanStack drops an unwatched query after gcTime, five minutes by default.
+    gcTime: LOTS_STALE_MS,
     retry: retryOnce,
   });
 

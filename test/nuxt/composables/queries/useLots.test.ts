@@ -34,8 +34,8 @@ const refused = (status: number) => answer(status, { statusCode: status, message
 
 function makeClient() {
   // The app's own client keeps TanStack's defaults; the Lots query must set its
-  // retry rule itself, so this client leaves retry at its default too.
-  return new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  // retry and cache rules itself, so this client keeps the defaults too.
+  return new QueryClient();
 }
 
 const mounted: { unmount: () => void }[] = [];
@@ -99,9 +99,12 @@ describe("useLots", () => {
     const queryClient = makeClient();
 
     const card = await mountConsumer(queryClient, ADDRESS);
-    await mountConsumer(queryClient, ADDRESS);
+    const page = await mountConsumer(queryClient, ADDRESS);
     await flushPromises();
+    // Away from both, as on the landing page, for longer than TanStack's
+    // default five minutes of keeping an unwatched answer.
     card.wrapper.unmount();
+    page.wrapper.unmount();
     await vi.advanceTimersByTimeAsync(9 * 60 * 1000);
     await mountConsumer(queryClient, ADDRESS);
     window.dispatchEvent(new Event("visibilitychange"));
