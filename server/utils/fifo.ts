@@ -351,7 +351,7 @@ function differenceFrom(lots: Lot[], balance: bigint): bigint {
 }
 
 /** The units open Lots hold beyond the balance, past its rounding; 0 for none. */
-export function surplusOver(lots: Lot[], balance: bigint): bigint {
+function surplusOver(lots: Lot[], balance: bigint): bigint {
   const diff = differenceFrom(lots, balance);
   return diff > 0n ? diff : 0n;
 }
@@ -375,4 +375,31 @@ export function squareWithBalance(
     return { lots: copy, unknownAmount: 0n };
   }
   return { lots: copy, unknownAmount: -diff };
+}
+
+/**
+ * Every pool's Lots squared with one balance map: replay the history, find
+ * the units each pool holds beyond its balance (gas the history never shows),
+ * replay again with those set aside so a bridge's carried dates are not
+ * earlier than gas allows, then square each pool. The surplus and the squaring
+ * read the same `balances`, so they cannot come from different moments. A pool
+ * missing from the map holds nothing, so dust in a Token outside the
+ * Portfolio only makes carried dates later; a pool in the map with no transfers
+ * squares to an unknown amount of its whole balance.
+ */
+export function squaredLots(
+  transfers: Transfer[],
+  balances: ReadonlyMap<string, bigint>,
+): Map<string, { lots: Lot[]; unknownAmount: bigint }> {
+  const unexplained = new Map<string, bigint>();
+  for (const [key, lots] of replayLots(transfers)) {
+    const surplus = surplusOver(lots, balances.get(key) ?? 0n);
+    if (surplus > 0n) unexplained.set(key, surplus);
+  }
+  const pools = replayLots(transfers, unexplained);
+  const squared = new Map<string, { lots: Lot[]; unknownAmount: bigint }>();
+  for (const key of new Set([...pools.keys(), ...balances.keys()])) {
+    squared.set(key, squareWithBalance(pools.get(key) ?? [], balances.get(key) ?? 0n));
+  }
+  return squared;
 }

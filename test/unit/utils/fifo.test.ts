@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Transfer } from "@server/providers";
-import { poolKey, replayLots, squareWithBalance, type Lot } from "@server/utils/fifo";
+import { poolKey, replayLots, squareWithBalance, squaredLots, type Lot } from "@server/utils/fifo";
 
 // Intent: the approved tracker contract — AC-2 (FIFO replay), AC-3 (squaring
 // with the live balance) and AC-4 (carrying dates across Networks).
@@ -423,5 +423,55 @@ describe("squareWithBalance", () => {
     const squared = squareWithBalance(overOneEth(10n ** 9n), ETH);
 
     expect(squared.lots[0]?.amount).toBe(ETH);
+  });
+});
+
+// Intent: the one-lot-function refactor contract, AC-2 to AC-4 — the surplus
+// and the squaring read one balance map.
+describe("squaredLots", () => {
+  it("dates a bridge's arrival after the gas a pool holds beyond its balance", () => {
+    const squared = squaredLots(
+      [
+        arrive(ETH, "2024-01-01T00:00:00Z"),
+        arrive(ETH, "2024-02-01T00:00:00Z"),
+        send(ETH, "2024-04-01T00:00:00Z"),
+        arrive(ETH, "2024-04-01T00:05:00Z", { network: "base-mainnet" }),
+      ],
+      new Map([
+        [ETH_POOL, (63n * ETH) / 64n],
+        [BASE_POOL, ETH],
+      ]),
+    );
+
+    expect(summary(squared.get(BASE_POOL)?.lots)).toEqual([
+      ["2024-01-01T00:00:00Z", (63n * ETH) / 64n, "bridge"],
+      ["2024-02-01T00:00:00Z", ETH / 64n, "bridge"],
+    ]);
+    expect(squared.get(BASE_POOL)?.unknownAmount).toBe(0n);
+  });
+
+  it("leaves nothing on the sending Network when gas took the rest of its balance", () => {
+    const squared = squaredLots(
+      [
+        arrive(ETH, "2024-01-01T00:00:00Z"),
+        send((63n * ETH) / 64n, "2024-04-01T00:00:00Z"),
+        arrive((63n * ETH) / 64n, "2024-04-01T00:05:00Z", { network: "base-mainnet" }),
+      ],
+      new Map([
+        [ETH_POOL, 0n],
+        [BASE_POOL, (63n * ETH) / 64n],
+      ]),
+    );
+
+    expect(summary(squared.get(BASE_POOL)?.lots)).toEqual([
+      ["2024-01-01T00:00:00Z", (63n * ETH) / 64n, "bridge"],
+    ]);
+    expect(squared.get(ETH_POOL)).toEqual({ lots: [], unknownAmount: 0n });
+  });
+
+  it("returns a pool with a balance and no transfers as an unknown amount", () => {
+    const squared = squaredLots([], new Map([[OPT_POOL, 3n * ETH]]));
+
+    expect(squared.get(OPT_POOL)).toEqual({ lots: [], unknownAmount: 3n * ETH });
   });
 });
