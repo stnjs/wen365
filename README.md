@@ -26,7 +26,7 @@
 - **SIWE wallet auth.** Sign-In with Ethereum (EIP-4361) via Reown AppKit + Wagmi + Viem. Server-side nonce, signature verification, and an encrypted session cookie.
 - **Multi-chain portfolio.** Aggregates token balances and USD values across **Ethereum, Base, Arbitrum, Optimism, and Polygon** through the Alchemy API. Dust and known-spam tokens filtered out at the seam.
 - **Daily snapshots.** A Vercel Cron writes one `portfolio_snapshots` row per Wallet per day to Supabase, which powers the value-over-time chart and 24-hour delta.
-- **Holding-period tracking _(next)._** Many tax regimes treat crypto held longer than a year more favorably (long-term capital gains, or in some jurisdictions outright tax-free). The next milestone is a per-lot FIFO countdown that tells you exactly when each holding crosses the 1-year line.
+- **Holding-period tracking.** Many tax regimes treat crypto held longer than a year differently. Wen365 replays each Token's transfer history into FIFO Lots and dates each Lot's Long-term date (one year and a day after purchase). A dashboard card splits the Portfolio's value into long-term now, within 90 days, later and no date, and lists the Lots that turn long-term next. The Holding period page shows the next twelve months on a timeline and every Token's Lots in a table, each with its purchase date, Long-term date and days left. Units the history cannot explain show as "date unknown", never with an invented date.
 
 ## Why it exists
 
@@ -59,7 +59,7 @@ If you're a recruiter or reviewer, the things probably worth your time are:
 
 ```
 app/                          Client (Nuxt 4 / Vue 3)
-├── pages/                    Landing + dashboard routes (CSR-only, see ADR-0001)
+├── pages/                    Landing, dashboard and Holding period routes (CSR-only, see ADR-0001)
 ├── components/               UI components (charts, tables, wallet)
 ├── composables/queries/      TanStack Query hooks (see ADR-0002)
 ├── config/                   Reown / Wagmi / SIWE configuration
@@ -175,7 +175,6 @@ When a PR is merged or closed, [`cleanup-previews.yml`](./.github/workflows/clea
 
 Next things I'd build, in rough order:
 
-- **Holding-period tracker** — FIFO per Token, with a per-lot countdown to the 1-year long-term holding threshold. The feature that started this project.
 - **Multi-Wallet aggregation** — track several Addresses under one Session.
 - **NFT line in the Portfolio** — alongside fungible Tokens.
 - **Push notifications** — opt-in alerts when a Portfolio crosses a threshold.
