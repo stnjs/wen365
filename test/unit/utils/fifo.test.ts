@@ -305,6 +305,25 @@ describe("replayLots across Networks", () => {
     ]);
   });
 
+  // Bug: two carries landing on Base in one second counted as one, so a
+  // bridge onward that second took the January carry's date, although it may
+  // have left when only the March carry had arrived.
+  it("dates on arrival what a same-second onward bridge takes from two carries", () => {
+    const at = "2024-09-01T12:00:00Z";
+    const lots = replayLots([
+      arrive(ETH, "2024-01-01T00:00:00Z"),
+      arrive(ETH, "2024-03-01T00:00:00Z", { network: "arb-mainnet" }),
+      send(ETH, "2024-09-01T11:58:00Z", { network: "arb-mainnet" }),
+      send(ETH, "2024-09-01T11:59:00Z"),
+      bridged(ETH, at),
+      bridged(ETH, at),
+      send(ETH, at, { network: "base-mainnet" }),
+      arrive(ETH, "2024-09-01T12:05:00Z", { network: "opt-mainnet" }),
+    ]);
+
+    expect(summary(lots.get(OPT_POOL))).toEqual([["2024-09-01T12:05:00Z", ETH, "transfer"]]);
+  });
+
   // Bug: each sent Lot was rescaled on its own, so the fractions of a unit
   // they left behind became a new Lot dated on arrival.
   it("carries every unit when the arrival has fewer decimals than the send", () => {

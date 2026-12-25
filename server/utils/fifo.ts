@@ -235,10 +235,11 @@ function sameInstantSteps(
  *
  * A bridge's send in the instant a carry lands in its pool may truly have left
  * before the carry arrived. So when the pool, once that send's gas is set
- * aside, still holds a Lot that was not carried in at that instant, the units
- * the send takes from Lots carried in then are dated on arrival wherever it
- * lands. When the pool holds nothing else, the send can only have spent the
- * carry, and its dates travel onward.
+ * aside, holds any Lot besides those of one carry that landed at that instant
+ * (its own Lots, or a second carry's), the units the send takes from Lots
+ * carried in then are dated on arrival wherever it lands. When the pool holds
+ * only one carry's Lots, the send can only have spent that carry, and its dates
+ * travel onward.
  */
 export function replayLots(
   transfers: Transfer[],
@@ -283,10 +284,11 @@ export function replayLots(
   };
   const sentLots = new Map<string, SentLots>();
   const setAside = new Map<string, { lots: Lot[]; amount: bigint }>();
-  // Per pool, the last instant a carry landed and the Lots it opened, known by
-  // identity: takeOldest leaves the rest of a split Lot in the pool as the same
-  // object and hands out a copy of the part it takes.
-  const carriedIn = new Map<string, { at: number; lots: Set<Lot> }>();
+  // Per pool, the last instant a carry landed and each Lot a carry opened then,
+  // with that carry's arrival id. Lots are known by identity: takeOldest leaves
+  // the rest of a split Lot in the pool as the same object and hands out a copy
+  // of the part it takes.
+  const carriedIn = new Map<string, { at: number; lots: Map<Lot, string> }>();
 
   for (const t of ordered) {
     const key = keyOf(t);
@@ -300,7 +302,9 @@ export function replayLots(
           aside.amount += lot.amount;
         }
         const carriedNow = carriedIn.get(key);
-        const holdsOther = carriedNow?.at === t.at && pool.some(lot => !carriedNow.lots.has(lot));
+        // A Lot no carry opened at this instant maps to undefined: a source of its own.
+        const holdsOther =
+          carriedNow?.at === t.at && new Set(pool.map(lot => carriedNow.lots.get(lot))).size > 1;
         // takeOldest takes from the head of the pool in order, so the i-th Lot
         // taken comes from the i-th Lot of the pool before the take.
         const fromCarry = holdsOther ? pool.map(lot => carriedNow.lots.has(lot)) : [];
@@ -324,9 +328,9 @@ export function replayLots(
     if (sent) {
       let carriedNow = carriedIn.get(key);
       if (carriedNow?.at !== t.at) {
-        carriedIn.set(key, (carriedNow = { at: t.at, lots: new Set() }));
+        carriedIn.set(key, (carriedNow = { at: t.at, lots: new Map() }));
       }
-      lots.forEach(lot => carriedNow.lots.add(lot));
+      lots.forEach(lot => carriedNow.lots.set(lot, t.id));
     }
   }
   for (const [key, aside] of setAside) {
