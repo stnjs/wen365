@@ -34,6 +34,7 @@ const uiStubs = {
     </ul>`,
   },
   USkeleton: { template: '<div data-testid="skeleton" />' },
+  UScrollArea: { template: "<div><slot /></div>" },
   UEmpty: {
     props: ["title", "description", "actions", "icon"],
     template: "<div><p>{{ title }}</p><p>{{ description }}</p></div>",

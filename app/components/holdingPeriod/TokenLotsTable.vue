@@ -19,7 +19,7 @@
       :ui="{
         root: 'overflow-x-hidden',
         tr: 'cursor-pointer data-[expanded=true]:bg-elevated/50',
-        th: 'px-3 sm:px-6',
+        th: 'px-3 sm:px-6 whitespace-nowrap',
         td: 'px-3 sm:px-6',
       }"
     >
@@ -106,7 +106,7 @@
                   {{ tokenSymbol(row.original.token) }}
                 </span>
                 {{ " " }}
-                <span class="text-muted tabular-nums">{{ formatCurrency(lotView.lot.value) }}</span>
+                <span class="text-muted tabular-nums">{{ formatWholeUsd(lotView.lot.value) }}</span>
               </span>
               <span class="shrink-0 font-medium tabular-nums" :class="STATUS[lotView.status].text">
                 {{ lotLabel(lotView) }}
@@ -165,7 +165,7 @@ import {
   type LotView,
   type TokenView,
 } from "~/components/holdingPeriod/holdingPeriodView";
-import { formatBalance, formatCurrency } from "~/utils/numberFormatters";
+import { formatBalance } from "~/utils/numberFormatters";
 
 interface TokenLotsTableProps {
   views: TokenView[];

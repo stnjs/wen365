@@ -35,35 +35,34 @@
         <h3 id="holding-period-next-up" class="text-sm font-medium text-highlighted mb-1.5">
           Next up
         </h3>
-        <ul
-          v-if="upcoming.length"
-          data-testid="holding-period-next-up"
-          class="min-h-0 overflow-y-auto divide-y divide-default border-t border-default"
-        >
-          <li
-            v-for="(item, index) in upcoming"
-            :key="item.key"
-            class="flex items-center justify-between gap-4 py-2 text-sm animate-[slide-in-from-bottom-and-fade_300ms_ease-out_both] motion-reduce:animate-none"
-            :class="ENTRY_DELAYS[Math.min(index, ENTRY_DELAYS.length - 1)]"
-          >
-            <span class="flex-1 min-w-0 truncate">
-              <span class="font-medium text-highlighted tabular-nums">
-                {{ formatBalance(item.lot.amount) }} {{ tokenSymbol(item.token) }}
-              </span>
-              {{ " " }}
-              <span class="text-xs text-muted">{{ networkName(item.token.network) }}</span>
-            </span>
-            <span class="hidden sm:block text-muted tabular-nums">
-              {{ formatCalendarDate(item.countdown.longTermDate) }}
-            </span>
-            <span
-              class="sm:w-28 shrink-0 text-end font-medium tabular-nums"
-              :class="STATUS[item.status].text"
+        <!-- The shadow fades the list's edge while more rows sit beyond it. -->
+        <UScrollArea v-if="upcoming.length" shadow class="min-h-0 border-t border-default">
+          <ul data-testid="holding-period-next-up" class="divide-y divide-default">
+            <li
+              v-for="(item, index) in upcoming"
+              :key="item.key"
+              class="flex items-center justify-between gap-4 py-2 text-sm animate-[slide-in-from-bottom-and-fade_300ms_ease-out_both] motion-reduce:animate-none"
+              :class="ENTRY_DELAYS[Math.min(index, ENTRY_DELAYS.length - 1)]"
             >
-              {{ formatDaysLeft(item.countdown.daysLeft) }}
-            </span>
-          </li>
-        </ul>
+              <span class="flex-1 min-w-0 truncate">
+                <span class="font-medium text-highlighted tabular-nums">
+                  {{ formatBalance(item.lot.amount) }} {{ tokenSymbol(item.token) }}
+                </span>
+                {{ " " }}
+                <span class="text-xs text-muted">{{ networkName(item.token.network) }}</span>
+              </span>
+              <span class="hidden sm:block text-muted tabular-nums">
+                {{ formatCalendarDate(item.countdown.longTermDate) }}
+              </span>
+              <span
+                class="sm:w-28 shrink-0 text-end font-medium tabular-nums"
+                :class="STATUS[item.status].text"
+              >
+                {{ formatDaysLeft(item.countdown.daysLeft) }}
+              </span>
+            </li>
+          </ul>
+        </UScrollArea>
         <UEmpty
           v-else
           variant="naked"
