@@ -3,7 +3,7 @@
        never from this card; narrower, the card stops at 420 px. Either way a
        long Next up list scrolls inside while the header and bar stay. -->
   <UCard
-    class="bg-app-card border-muted flex flex-col max-h-105 lg:max-h-none lg:h-0 lg:min-h-full"
+    class="bg-default dark:bg-app-card border-muted flex flex-col max-h-105 lg:max-h-none lg:h-0 lg:min-h-full"
     :ui="{ body: 'flex-1 min-h-0 flex flex-col gap-4 sm:py-5' }"
   >
     <template #header>

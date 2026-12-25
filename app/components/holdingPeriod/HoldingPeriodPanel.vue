@@ -8,7 +8,7 @@
     @retry="refetch()"
   >
     <template #loading>
-      <UCard class="bg-app-card border-muted shrink-0">
+      <UCard class="bg-default dark:bg-app-card border-muted shrink-0">
         <div class="flex flex-col gap-3">
           <USkeleton class="h-3 w-full rounded-full" />
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -16,14 +16,14 @@
           </div>
         </div>
       </UCard>
-      <UCard class="bg-app-card border-muted shrink-0">
+      <UCard class="bg-default dark:bg-app-card border-muted shrink-0">
         <div class="space-y-4">
           <USkeleton v-for="i in 5" :key="i" class="h-10" />
         </div>
       </UCard>
     </template>
 
-    <UCard class="bg-app-card border-muted shrink-0">
+    <UCard class="bg-default dark:bg-app-card border-muted shrink-0">
       <HoldingPeriodBar :sums="sums" large />
     </UCard>
     <LotTimeline class="shrink-0" :upcoming="upcoming" :today="today" />

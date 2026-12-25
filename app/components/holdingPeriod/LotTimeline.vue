@@ -1,5 +1,5 @@
 <template>
-  <UCard class="bg-app-card border-muted">
+  <UCard class="bg-default dark:bg-app-card border-muted">
     <template #header>
       <h2 class="font-medium">Upcoming long-term dates</h2>
     </template>

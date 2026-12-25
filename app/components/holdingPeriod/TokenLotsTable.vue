@@ -1,5 +1,5 @@
 <template>
-  <UCard class="bg-app-card border-muted" :ui="{ body: 'p-0 sm:p-0' }">
+  <UCard class="bg-default dark:bg-app-card border-muted" :ui="{ body: 'p-0 sm:p-0' }">
     <template #header>
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-2">

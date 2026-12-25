@@ -1,7 +1,7 @@
 <template>
   <slot v-if="kind === 'loading'" name="loading" />
   <slot v-else-if="kind === 'ready'" />
-  <UCard v-else-if="card" class="bg-app-card border-muted">
+  <UCard v-else-if="card" class="bg-default dark:bg-app-card border-muted">
     <UEmpty variant="naked" size="sm" v-bind="look" />
   </UCard>
   <UEmpty v-else variant="naked" size="sm" class="flex-1" v-bind="look" />
