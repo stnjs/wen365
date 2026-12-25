@@ -10,7 +10,7 @@ path: full
 | AC-1 | delivered |         |
 | AC-2 | delivered |         |
 | AC-3 | delivered |         |
-| AC-4 | delivered |         |
+| AC-4 | amended   |         |
 | AC-5 | delivered |         |
 | AC-6 | delivered |         |
 | AC-7 | delivered |         |
@@ -27,6 +27,7 @@ path: full
 - the Lots a bridge took were walked twice by index to split kept dates from units dated on arrival → `split-in-two-passes`
 - the same-second carry set relied on `takeOldest` keeping a split Lot's rest as the same object, stated nowhere → `unstated-invariant`
 - two bridges leaving one Network in the second a carry lands there run in transfer-id order, on `main` too; left for separate work → `unchecked-tie-order`
+- two carries landing on a Network in one second counted as one, so a bridge onward kept the older carry's date; found by a later review and AC-4 amended → `contract-misses-edge-case`
 
 ## Friction
 
