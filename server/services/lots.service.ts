@@ -4,7 +4,7 @@ import { KNOWN_TOKENS, type KnownToken } from "@server/constants/knownTokens";
 import type { BalanceSource, TokenRef, TransferSource } from "@server/providers";
 import { getPortfolio } from "@server/services/portfolio.service";
 import { mapToLotDto } from "@server/mappers/lot.mapper";
-import { poolKey, squaredLots } from "@server/utils/fifo";
+import { poolKey, squaredLots, type SquaredPool } from "@server/utils/fifo";
 
 // Same fallback the Portfolio uses when a Token reports no decimals.
 const DEFAULT_DECIMALS = 18;
@@ -41,7 +41,7 @@ function tokensToRead(held: readonly TokenRef[]): TokenRef[] {
 
 /**
  * The Portfolio balance in raw units. It is a float, so it is only exact to
- * about 15 digits; `squareWithBalance` ignores differences that small.
+ * about 15 digits; the squaring ignores differences that small.
  */
 function balanceUnits(balance: number, decimals: number): bigint {
   // toFixed switches to exponent notation from 1e21 up.
@@ -80,7 +80,7 @@ function lowerBalances(
 
 function tokenLots(
   token: TokenDto,
-  squared: ReturnType<typeof squaredLots>,
+  squared: Map<string, SquaredPool>,
   balances: Map<string, bigint>,
   truncated: ReadonlySet<NetworkId>,
 ): TokenLotsDto {
@@ -117,9 +117,9 @@ function tokenLots(
  *
  * The Portfolio is read before the history because it names the Tokens to
  * read. A send landing between the two reads is in the history but not the
- * balance, and would hide gas from the first replay, so the bridge would
+ * balance, and would hide gas from the surplus the squaring step finds, so the bridge would
  * carry an earlier date. When the history holds a transfer that recent, the
- * Portfolio is read again, and both the first replay and the squaring use the
+ * Portfolio is read again, and the surplus and the squaring both use the
  * lower balance of each pool. One change between the reads can then only make
  * dates later; a Token missing from the second read squares to no Lots.
  */

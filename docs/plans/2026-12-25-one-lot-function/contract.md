@@ -1,8 +1,8 @@
 ---
 title: Put the Lot calculation behind one function
 type: refactor
-status: draft
-approved:
+status: approved
+approved: 2026-12-25
 issue:
 ---
 
@@ -34,3 +34,6 @@ The steps that turn a transfer history and one balance map into each pool's squa
 ## Amendments
 
 <!-- After approval only. Each: `- YYYY-MM-DD — AC-n: what changed — why`. Bump `approved:` in the same commit, only on the human's explicit approval. Never edit anything above this section after approval. -->
+
+- 2026-12-25 — AC-2: the arrival is 63/64 ETH dated January and 1/64 ETH dated February, both origin `bridge`, not 1 ETH dated February; without the second replay it is 1 ETH dated January — a send is split across Lots and each part keeps its date; the first wording was a wrong assumption
+- 2026-12-25 — AC-5: the grep also matches an old comment naming `squareWithBalance`, which the change rewords, so it still prints nothing — evidence only, no scope change

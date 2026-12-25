@@ -474,4 +474,10 @@ describe("squaredLots", () => {
 
     expect(squared.get(OPT_POOL)).toEqual({ lots: [], unknownAmount: 3n * ETH });
   });
+
+  it("squares a pool missing from the balance map to no Lots", () => {
+    const squared = squaredLots([arrive(ETH, "2024-01-01T00:00:00Z")], new Map());
+
+    expect(squared.get(ETH_POOL)).toEqual({ lots: [], unknownAmount: 0n });
+  });
 });

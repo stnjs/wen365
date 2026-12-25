@@ -377,6 +377,12 @@ export function squareWithBalance(
   return { lots: copy, unknownAmount: -diff };
 }
 
+/** A pool's Lots after squaring, and the units no Lot explains. */
+export interface SquaredPool {
+  lots: Lot[];
+  unknownAmount: bigint;
+}
+
 /**
  * Every pool's Lots squared with one balance map: replay the history, find
  * the units each pool holds beyond its balance (gas the history never shows),
@@ -390,14 +396,14 @@ export function squareWithBalance(
 export function squaredLots(
   transfers: Transfer[],
   balances: ReadonlyMap<string, bigint>,
-): Map<string, { lots: Lot[]; unknownAmount: bigint }> {
+): Map<string, SquaredPool> {
   const unexplained = new Map<string, bigint>();
   for (const [key, lots] of replayLots(transfers)) {
     const surplus = surplusOver(lots, balances.get(key) ?? 0n);
     if (surplus > 0n) unexplained.set(key, surplus);
   }
   const pools = replayLots(transfers, unexplained);
-  const squared = new Map<string, { lots: Lot[]; unknownAmount: bigint }>();
+  const squared = new Map<string, SquaredPool>();
   for (const key of new Set([...pools.keys(), ...balances.keys()])) {
     squared.set(key, squareWithBalance(pools.get(key) ?? [], balances.get(key) ?? 0n));
   }
