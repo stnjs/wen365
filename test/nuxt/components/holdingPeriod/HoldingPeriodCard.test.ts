@@ -135,7 +135,7 @@ describe("HoldingPeriodCard", () => {
     ]);
   });
 
-  it("names each upcoming Lot's Network, Long-term date and days left", async () => {
+  it("names each upcoming Lot's Network, Long-term date, days left", async () => {
     const wrapper = await mountCard({
       tokens: [token("OP", [dated("2026-03-24", 320, 750)], "opt-mainnet")],
     });

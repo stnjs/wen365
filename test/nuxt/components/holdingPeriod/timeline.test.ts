@@ -132,7 +132,7 @@ describe("timeline", () => {
     expect(mark?.status).toBe(status);
   });
 
-  it("ticks the first day of each of the next 12 months and ends on the 13th", () => {
+  it("spans the next 12 months, ticking the first day of each", () => {
     const axis = timelineAxis("2026-12-25");
 
     expect(axis.ticks.at(0)).toEqual({ label: "Jan", year: "2027", at: 7 });
@@ -142,7 +142,7 @@ describe("timeline", () => {
     expect(axis.spanDays).toBe(372);
   });
 
-  it("puts the year on the first tick and on January", () => {
+  it("shows the year only on the first tick or on January", () => {
     const axis = timelineAxis("2026-06-15");
 
     expect(axis.ticks.flatMap(tick => (tick.year ? [`${tick.label} ${tick.year}`] : []))).toEqual([

@@ -214,7 +214,7 @@ describe("TokenLotsTable", () => {
     expect(wrapper.find("[role='progressbar']").attributes("aria-valuenow")).toBe("95");
   });
 
-  it("names how each Lot arrived and since or until when it is long-term", async () => {
+  it("names how each Lot arrived", async () => {
     const wrapper = await mountTable([
       token("Coin", [dated("2024-03-01", 2, 40, "bridge"), dated("2026-01-10", 0.5, 10)]),
     ]);
@@ -222,8 +222,17 @@ describe("TokenLotsTable", () => {
     const text = lotsText(wrapper);
 
     expect(text).toContain("Mar 1, 2024 · carried across networks");
-    expect(text).toContain("Long-term since Mar 2, 2025");
     expect(text).toContain("Jan 10, 2026 · arrived by transfer");
+  });
+
+  it("says since when a Lot is long-term, or on which date it will be", async () => {
+    const wrapper = await mountTable([
+      token("Coin", [dated("2024-03-01", 2, 40, "bridge"), dated("2026-01-10", 0.5, 10)]),
+    ]);
+
+    const text = lotsText(wrapper);
+
+    expect(text).toContain("Long-term since Mar 2, 2025");
     expect(text).toContain("Long-term on Jan 11, 2027");
   });
 

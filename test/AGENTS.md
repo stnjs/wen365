@@ -436,7 +436,7 @@ it("does not fetch when address is null", async () => {
 });
 ```
 
-When a test counts requests or reads the error a failed request throws (a retry rule, a per-IP limit, `Retry-After`), stand in the network under the real client instead. `$fetch` is ofetch, which retries a GET once by itself on a 408, 409, 425, 429 or 5xx answer and on a lost connection; a `$fetch` stand-in hides those reads. `useLots.test.ts` and `LotsState.test.ts` do this:
+When a test counts requests or reads the error a failed request throws (a retry rule, a per-IP limit, `Retry-After`), stand in the network under the real client instead. `$fetch` is ofetch, which retries a GET once by itself on a 408, 409, 425, 429, 500, 502, 503 or 504 answer and on a lost connection; a `$fetch` stand-in hides those reads. `useLots.test.ts` and `LotsState.test.ts` do this:
 
 ```ts
 const { network, client } = await vi.hoisted(async () => {

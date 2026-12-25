@@ -36,9 +36,9 @@ export const useLots = (
       // A plain string URL: matching a template-literal URL against Nitro's typed
       // routes exceeds TypeScript's comparison depth (TS2321) as routes grow.
       const url: string = `/api/portfolio/${walletAddress.value}/lots`;
-      // $fetch (ofetch) retries a GET once by itself on a 429, a 5xx or a lost
-      // connection, which would double every read retryOnce allows; the query's
-      // rule is the only one.
+      // $fetch (ofetch) retries a GET once by itself on a 429, a 500, 502, 503
+      // or 504 and a lost connection, on top of retryOnce; the query's rule is
+      // the only one.
       return $fetch<LotsDto>(url, { retry: false });
     },
     enabled: computed<boolean>(() => isDemo.value || !!walletAddress.value),
