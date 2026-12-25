@@ -128,9 +128,10 @@ function insertByDate(pool: Lot[], lot: Lot): void {
 
 /** What a bridge's send took, in the send's raw units. */
 interface SentLots {
+  /** Lots whose purchase dates the arrival may keep. */
   lots: Lot[];
   /** Units whose carried date the arrival must not keep; they are dated on arrival. */
-  onArrival: bigint;
+  datedOnArrival: bigint;
   decimals: number;
 }
 
@@ -145,10 +146,10 @@ interface SentLots {
  * unit made from two Lots takes the newer date.
  */
 function carriedLots(sent: SentLots, arrival: Transfer): Lot[] {
-  const sentTotal = sent.lots.reduce((sum, lot) => sum + lot.amount, sent.onArrival);
+  const sentTotal = sent.lots.reduce((sum, lot) => sum + lot.amount, sent.datedOnArrival);
   const covered = minOf(rescale(sentTotal, sent.decimals, arrival.decimals), arrival.amount);
   const carried: Lot[] = [];
-  let walked = sent.onArrival;
+  let walked = sent.datedOnArrival;
   const givenOnArrival = minOf(rescaleUp(walked, sent.decimals, arrival.decimals), covered);
   let given = givenOnArrival;
   for (const lot of [...sent.lots].reverse()) {
@@ -282,6 +283,9 @@ export function replayLots(
   };
   const sentLots = new Map<string, SentLots>();
   const setAside = new Map<string, { lots: Lot[]; amount: bigint }>();
+  // Per pool, the last instant a carry landed and the Lots it opened, known by
+  // identity: takeOldest leaves the rest of a split Lot in the pool as the same
+  // object and hands out a copy of the part it takes.
   const carriedIn = new Map<string, { at: number; lots: Set<Lot> }>();
 
   for (const t of ordered) {
@@ -300,12 +304,12 @@ export function replayLots(
         // takeOldest takes from the head of the pool in order, so the i-th Lot
         // taken comes from the i-th Lot of the pool before the take.
         const fromCarry = holdsOther ? pool.map(lot => carriedNow.lots.has(lot)) : [];
-        const taken = takeOldest(pool, t.amount);
-        sentLots.set(t.id, {
-          lots: taken.filter((_, i) => !fromCarry[i]),
-          onArrival: taken.reduce((sum, lot, i) => (fromCarry[i] ? sum + lot.amount : sum), 0n),
-          decimals: t.decimals,
+        const taken: SentLots = { lots: [], datedOnArrival: 0n, decimals: t.decimals };
+        takeOldest(pool, t.amount).forEach((lot, i) => {
+          if (fromCarry[i]) taken.datedOnArrival += lot.amount;
+          else taken.lots.push(lot);
         });
+        sentLots.set(t.id, taken);
       } else {
         takeOldest(pool, t.amount);
       }
