@@ -1,4 +1,9 @@
-import { lotCountdown, type CalendarDate, type LotCountdown } from "#shared/utils/holdingPeriod";
+import {
+  daysBetween,
+  lotCountdown,
+  type CalendarDate,
+  type LotCountdown,
+} from "#shared/utils/holdingPeriod";
 import { networkToNameMap } from "~/components/portfolio/AssetsTable/config";
 import { formatCurrency } from "~/utils/numberFormatters";
 
@@ -118,6 +123,12 @@ export function upcomingLots(views: TokenView[]): UpcomingLot[] {
     .sort((a, b) => a.countdown.daysLeft - b.countdown.daysLeft || b.lot.value - a.lot.value);
 }
 
+/** The share of a Lot's Holding period already served, as a whole percent. */
+export function servedPercent(countdown: LotCountdown): number {
+  const total = daysBetween(countdown.purchaseDate, countdown.longTermDate);
+  return Math.round(((total - countdown.daysLeft) / total) * 100);
+}
+
 interface StatusLook {
   label: string;
   /** A Nuxt UI color, or a CSS color for the bar when the theme has none. */
@@ -162,6 +173,15 @@ export function formatDaysLeft(days: number): string {
 /** Whole dollars, for sums that sit side by side. */
 export function formatWholeUsd(value: number): string {
   return formatCurrency(value, { maximumFractionDigits: 0 });
+}
+
+/** Upstream metadata may lack a symbol or a name. */
+export function tokenSymbol(token: TokenLotsDto): string {
+  return token.tokenMetadata.symbol ?? "";
+}
+
+export function tokenName(token: TokenLotsDto): string {
+  return token.tokenMetadata.name ?? token.tokenMetadata.symbol ?? "Unknown token";
 }
 
 export function networkName(network: NetworkId): string {

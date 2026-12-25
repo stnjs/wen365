@@ -48,7 +48,7 @@
           >
             <span class="flex-1 min-w-0 truncate">
               <span class="font-medium text-highlighted tabular-nums">
-                {{ formatBalance(item.lot.amount) }} {{ item.token.tokenMetadata.symbol }}
+                {{ formatBalance(item.lot.amount) }} {{ tokenSymbol(item.token) }}
               </span>
               {{ " " }}
               <span class="text-xs text-muted">{{ networkName(item.token.network) }}</span>
@@ -88,6 +88,7 @@ import {
   formatCalendarDate,
   formatDaysLeft,
   networkName,
+  tokenSymbol,
   upcomingLots,
   viewTokens,
   type BucketSums,

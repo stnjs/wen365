@@ -47,17 +47,10 @@
       <template #body>
         <div>
           <!-- Empty State - No Wallet Connected and not in demo mode -->
-          <div v-if="!address && !isDemoMode" class="text-center py-12">
-            <UEmpty
-              icon="i-lucide-wallet"
-              description="Connect your wallet to view your portfolio"
-              class="text-muted"
-            >
-              <template #actions>
-                <UButton to="/" color="primary"> Go to Home </UButton>
-              </template>
-            </UEmpty>
-          </div>
+          <ConnectWalletPrompt
+            v-if="!address && !isDemoMode"
+            description="Connect your wallet to view your portfolio"
+          />
           <!-- Portfolio Content -->
           <div v-else class="space-y-6">
             <!-- Top Section: Net Worth & Graph -->
@@ -116,6 +109,7 @@ import AssetAllocationChart from "~/components/AssetAllocationChart.vue";
 import PortfolioChart from "~/components/portfolio/PortfolioChart.vue";
 import NetWorthCard from "~/components/portfolio/NetWorthCard.vue";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
+import ConnectWalletPrompt from "~/components/dashboard/ConnectWalletPrompt.vue";
 
 const accountData = useAppKitAccount();
 const address = computed<string | undefined>(() => accountData.value?.address);
