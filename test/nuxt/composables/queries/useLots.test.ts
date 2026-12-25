@@ -57,7 +57,7 @@ async function mountConsumer(queryClient: QueryClient, address: string | null, d
 
 describe("useLots", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.setSystemTime(new Date("2026-12-25T12:00:00Z"));
   });

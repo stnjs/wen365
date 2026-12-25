@@ -77,7 +77,7 @@ const button = (wrapper: Card, label: string) =>
 
 describe("LotsState", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     vi.useFakeTimers({
       toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
     });

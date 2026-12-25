@@ -27,11 +27,26 @@ const dated = (purchaseDate: string, amount: number, value: number): LotDto => (
   value,
 });
 
-function token(network: NetworkId, lots: LotDto[]): TokenLotsDto {
+const ETH = { tokenAddress: null, symbol: "ETH", name: "Ethereum" };
+const LINK = {
+  tokenAddress: "0x514910771af9ca656af840dff83e8264ecf986ca",
+  symbol: "LINK",
+  name: "Chainlink",
+};
+
+function token(
+  network: NetworkId,
+  lots: LotDto[],
+  {
+    tokenAddress,
+    symbol,
+    name,
+  }: { tokenAddress: string | null; symbol: string; name: string } = ETH,
+): TokenLotsDto {
   return {
     network,
-    tokenAddress: null,
-    tokenMetadata: { symbol: "ETH", name: "Ethereum", decimals: 18, logo: null },
+    tokenAddress,
+    tokenMetadata: { symbol, name, decimals: 18, logo: null },
     tokenPrice: 100,
     tokenBalance: lots.reduce((sum, lot) => sum + lot.amount, 0),
     tokenValue: lots.reduce((sum, lot) => sum + lot.value, 0),
@@ -95,12 +110,16 @@ describe("timeline", () => {
       marksOf([
         token("base-mainnet", [dated("2026-06-01", 2, 200)]),
         token("eth-mainnet", [dated("2026-01-10", 1, 100), dated("2026-02-03", 0.25, 25)]),
+        token("eth-mainnet", [dated("2026-03-01", 10, 150)], LINK),
       ]),
     );
 
-    expect(lanes.map(lane => [lane.token.network, lane.marks.length])).toEqual([
-      ["eth-mainnet", 2],
-      ["base-mainnet", 1],
+    expect(
+      lanes.map(lane => [lane.token.network, lane.token.tokenMetadata.symbol, lane.marks.length]),
+    ).toEqual([
+      ["eth-mainnet", "ETH", 2],
+      ["eth-mainnet", "LINK", 1],
+      ["base-mainnet", "ETH", 1],
     ]);
   });
 
