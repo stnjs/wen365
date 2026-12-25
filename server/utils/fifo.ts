@@ -233,11 +233,11 @@ function sameInstantSteps(
  * removes them.
  *
  * A bridge's send in the instant a carry lands in its pool may truly have left
- * before the carry arrived. So when the pool, at that send, still holds a Lot
- * that was not carried in at that instant, the units the send takes from Lots
- * carried in then are dated on arrival wherever it lands. When the pool holds
- * nothing else, the send can only have spent the carry, and its dates travel
- * onward.
+ * before the carry arrived. So when the pool, once that send's gas is set
+ * aside, still holds a Lot that was not carried in at that instant, the units
+ * the send takes from Lots carried in then are dated on arrival wherever it
+ * lands. When the pool holds nothing else, the send can only have spent the
+ * carry, and its dates travel onward.
  */
 export function replayLots(
   transfers: Transfer[],
@@ -295,11 +295,11 @@ export function replayLots(
           aside.lots.push(lot);
           aside.amount += lot.amount;
         }
-        const fresh = carriedIn.get(key);
-        const mixed = fresh?.at === t.at && pool.some(lot => !fresh.lots.has(lot));
+        const carriedNow = carriedIn.get(key);
+        const holdsOther = carriedNow?.at === t.at && pool.some(lot => !carriedNow.lots.has(lot));
         // takeOldest takes from the head of the pool in order, so the i-th Lot
         // taken comes from the i-th Lot of the pool before the take.
-        const fromCarry = mixed ? pool.map(lot => fresh.lots.has(lot)) : [];
+        const fromCarry = holdsOther ? pool.map(lot => carriedNow.lots.has(lot)) : [];
         const taken = takeOldest(pool, t.amount);
         sentLots.set(t.id, {
           lots: taken.filter((_, i) => !fromCarry[i]),
@@ -318,9 +318,11 @@ export function replayLots(
       : [{ acquiredAt: t.timestamp, amount: t.amount, origin: "transfer" }];
     lots.forEach(lot => insertByDate(pool, lot));
     if (sent) {
-      let fresh = carriedIn.get(key);
-      if (fresh?.at !== t.at) carriedIn.set(key, (fresh = { at: t.at, lots: new Set() }));
-      lots.forEach(lot => fresh.lots.add(lot));
+      let carriedNow = carriedIn.get(key);
+      if (carriedNow?.at !== t.at) {
+        carriedIn.set(key, (carriedNow = { at: t.at, lots: new Set() }));
+      }
+      lots.forEach(lot => carriedNow.lots.add(lot));
     }
   }
   for (const [key, aside] of setAside) {
