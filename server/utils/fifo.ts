@@ -356,16 +356,19 @@ function surplusOver(lots: Lot[], balance: bigint): bigint {
   return diff > 0n ? diff : 0n;
 }
 
+/** A pool's Lots after squaring, and the units no Lot explains. */
+export interface SquaredPool {
+  lots: Lot[];
+  unknownAmount: bigint;
+}
+
 /**
  * Squares open Lots with the live balance. A surplus comes off the oldest Lots
  * (gas and fees are not in the transfer data); a shortfall is returned as an
  * amount with no date, never given an invented one. A difference smaller than
  * one part in a billion of the balance is rounding in the balance and ignored.
  */
-export function squareWithBalance(
-  lots: Lot[],
-  balance: bigint,
-): { lots: Lot[]; unknownAmount: bigint } {
+export function squareWithBalance(lots: Lot[], balance: bigint): SquaredPool {
   const copy = lots.map(lot => ({ ...lot }));
   const diff = differenceFrom(copy, balance);
 
@@ -375,12 +378,6 @@ export function squareWithBalance(
     return { lots: copy, unknownAmount: 0n };
   }
   return { lots: copy, unknownAmount: -diff };
-}
-
-/** A pool's Lots after squaring, and the units no Lot explains. */
-export interface SquaredPool {
-  lots: Lot[];
-  unknownAmount: bigint;
 }
 
 /**
