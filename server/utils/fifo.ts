@@ -126,29 +126,40 @@ function insertByDate(pool: Lot[], lot: Lot): void {
   pool.splice(index, 0, lot);
 }
 
+/** What a bridge's send took, in the send's raw units. */
+interface SentLots {
+  /** Lots whose purchase dates the arrival may keep. */
+  lots: Lot[];
+  /** Units whose carried date the arrival must not keep; they are dated on arrival. */
+  datedOnArrival: bigint;
+  decimals: number;
+}
+
 /**
  * The arrival's share of a send's Lots: the newest of them, so a shortfall
  * (bridge fee) comes off the oldest and never makes a carried date early.
- * Units the send's known Lots cannot cover are dated on arrival.
+ * Units dated on arrival count as the newest. Units the send's known Lots
+ * cannot cover are dated on arrival too.
  *
  * When the arrival has fewer decimals, the running total is rescaled rather
  * than each Lot, so fractions of a unit left by several Lots still add up; a
  * unit made from two Lots takes the newer date.
  */
-function carriedLots(sentLots: Lot[], sentDecimals: number, arrival: Transfer): Lot[] {
-  const sentTotal = sentLots.reduce((sum, lot) => sum + lot.amount, 0n);
-  const covered = minOf(rescale(sentTotal, sentDecimals, arrival.decimals), arrival.amount);
+function carriedLots(sent: SentLots, arrival: Transfer): Lot[] {
+  const sentTotal = sent.lots.reduce((sum, lot) => sum + lot.amount, sent.datedOnArrival);
+  const covered = minOf(rescale(sentTotal, sent.decimals, arrival.decimals), arrival.amount);
   const carried: Lot[] = [];
-  let walked = 0n;
-  let given = 0n;
-  for (const lot of [...sentLots].reverse()) {
+  let walked = sent.datedOnArrival;
+  const givenOnArrival = minOf(rescaleUp(walked, sent.decimals, arrival.decimals), covered);
+  let given = givenOnArrival;
+  for (const lot of [...sent.lots].reverse()) {
     if (given === covered) break;
     walked += lot.amount;
-    const upTo = minOf(rescaleUp(walked, sentDecimals, arrival.decimals), covered);
+    const upTo = minOf(rescaleUp(walked, sent.decimals, arrival.decimals), covered);
     if (upTo > given) carried.unshift({ ...lot, amount: upTo - given, origin: "bridge" });
     given = upTo;
   }
-  const left = arrival.amount - given;
+  const left = arrival.amount - (given - givenOnArrival);
   if (left > 0n) {
     carried.push({ acquiredAt: arrival.timestamp, amount: left, origin: "transfer" });
   }
@@ -221,6 +232,14 @@ function sameInstantSteps(
  * dates after them; gas paid later only makes those dates later. The
  * set-aside units rejoin the pool at the end, where squaring with the balance
  * removes them.
+ *
+ * A bridge's send in the instant a carry lands in its pool may truly have left
+ * before the carry arrived. So when the pool, once that send's gas is set
+ * aside, holds any Lot besides those of one carry that landed at that instant
+ * (its own Lots, or a second carry's), the units the send takes from Lots
+ * carried in then are dated on arrival wherever it lands. When the pool holds
+ * only one carry's Lots, the send can only have spent that carry, and its dates
+ * travel onward.
  */
 export function replayLots(
   transfers: Transfer[],
@@ -263,8 +282,13 @@ export function replayLots(
     if (!pool) pools.set(key, (pool = []));
     return pool;
   };
-  const sentLots = new Map<string, { lots: Lot[]; decimals: number }>();
+  const sentLots = new Map<string, SentLots>();
   const setAside = new Map<string, { lots: Lot[]; amount: bigint }>();
+  // Per pool, the last instant a carry landed and each Lot a carry opened then,
+  // with that carry's arrival id. Lots are known by identity: takeOldest leaves
+  // the rest of a split Lot in the pool as the same object and hands out a copy
+  // of the part it takes.
+  const carriedIn = new Map<string, { at: number; lots: Map<Lot, string> }>();
 
   for (const t of ordered) {
     const key = keyOf(t);
@@ -277,7 +301,19 @@ export function replayLots(
           aside.lots.push(lot);
           aside.amount += lot.amount;
         }
-        sentLots.set(t.id, { lots: takeOldest(pool, t.amount), decimals: t.decimals });
+        const carriedNow = carriedIn.get(key);
+        // A Lot no carry opened at this instant maps to undefined: a source of its own.
+        const holdsOther =
+          carriedNow?.at === t.at && new Set(pool.map(lot => carriedNow.lots.get(lot))).size > 1;
+        // takeOldest takes from the head of the pool in order, so the i-th Lot
+        // taken comes from the i-th Lot of the pool before the take.
+        const fromCarry = holdsOther ? pool.map(lot => carriedNow.lots.has(lot)) : [];
+        const taken: SentLots = { lots: [], datedOnArrival: 0n, decimals: t.decimals };
+        takeOldest(pool, t.amount).forEach((lot, i) => {
+          if (fromCarry[i]) taken.datedOnArrival += lot.amount;
+          else taken.lots.push(lot);
+        });
+        sentLots.set(t.id, taken);
       } else {
         takeOldest(pool, t.amount);
       }
@@ -286,9 +322,16 @@ export function replayLots(
     const sendId = carries.get(t.id);
     const sent = sendId ? sentLots.get(sendId) : undefined;
     const lots: Lot[] = sent
-      ? carriedLots(sent.lots, sent.decimals, t)
+      ? carriedLots(sent, t)
       : [{ acquiredAt: t.timestamp, amount: t.amount, origin: "transfer" }];
     lots.forEach(lot => insertByDate(pool, lot));
+    if (sent) {
+      let carriedNow = carriedIn.get(key);
+      if (carriedNow?.at !== t.at) {
+        carriedIn.set(key, (carriedNow = { at: t.at, lots: new Map() }));
+      }
+      lots.forEach(lot => carriedNow.lots.set(lot, t.id));
+    }
   }
   for (const [key, aside] of setAside) {
     aside.lots.forEach(lot => insertByDate(poolFor(key), lot));

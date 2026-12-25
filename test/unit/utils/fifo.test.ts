@@ -8,6 +8,7 @@ import { poolKey, replayLots, squareWithBalance, type Lot } from "@server/utils/
 const ETH = 10n ** 18n;
 const ETH_POOL = poolKey("eth-mainnet", null);
 const BASE_POOL = poolKey("base-mainnet", null);
+const OPT_POOL = poolKey("opt-mainnet", null);
 
 let seq = 0;
 function transfer(
@@ -246,6 +247,81 @@ describe("replayLots across Networks", () => {
 
     expect(summary(lots.get(BASE_POOL))).toEqual([[at, ETH, "transfer"]]);
     expect(summary(lots.get(ETH_POOL))).toEqual([[at, ETH, "transfer"]]);
+  });
+
+  // Bug: in a second where a carry landed on a Network that already held a
+  // Lot, a bridge onward took the carry's older date, although it may have
+  // left before the carry arrived (ADR-0007: dates err late).
+  it("dates on arrival what a same-second onward bridge takes from the carry", () => {
+    const at = "2024-09-01T12:00:00Z";
+    const lots = replayLots([
+      arrive(2n * ETH, "2024-01-01T00:00:00Z"),
+      arrive(ETH, "2024-03-01T00:00:00Z", { network: "base-mainnet" }),
+      send(2n * ETH, "2024-09-01T11:59:00Z"),
+      bridged(2n * ETH, at),
+      send(ETH / 2n, at, { network: "base-mainnet" }),
+      send(ETH, at, { network: "base-mainnet" }),
+      arrive(ETH, "2024-09-01T12:05:00Z", { network: "opt-mainnet" }),
+    ]);
+
+    expect(summary(lots.get(OPT_POOL))).toEqual([["2024-09-01T12:05:00Z", ETH, "transfer"]]);
+    expect(summary(lots.get(BASE_POOL))).toEqual([
+      ["2024-01-01T00:00:00Z", ETH / 2n, "bridge"],
+      ["2024-03-01T00:00:00Z", ETH, "transfer"],
+    ]);
+  });
+
+  it("keeps the held Lot's date for the part of a same-second onward bridge it covers", () => {
+    const at = "2024-09-01T12:00:00Z";
+    const lots = replayLots([
+      arrive(ETH, "2024-01-01T00:00:00Z", { network: "base-mainnet" }),
+      arrive(2n * ETH, "2024-03-01T00:00:00Z"),
+      send(2n * ETH, "2024-09-01T11:59:00Z"),
+      bridged(2n * ETH, at),
+      send(2n * ETH, at, { network: "base-mainnet" }),
+      arrive((2n * ETH * 99n) / 100n, "2024-09-01T12:05:00Z", { network: "opt-mainnet" }),
+    ]);
+
+    expect(summary(lots.get(OPT_POOL))).toEqual([
+      ["2024-01-01T00:00:00Z", (98n * ETH) / 100n, "bridge"],
+      ["2024-09-01T12:05:00Z", ETH, "transfer"],
+    ]);
+  });
+
+  it("carries the date through three hops within one second when no hop held anything else", () => {
+    const at = "2024-09-01T12:00:00Z";
+    const lots = replayLots([
+      arrive(ETH, "2024-01-01T00:00:00Z"),
+      send(ETH, at),
+      bridged(ETH, at),
+      send(ETH, at, { network: "base-mainnet" }),
+      arrive(ETH, at, { network: "opt-mainnet" }),
+      send(ETH, at, { network: "opt-mainnet" }),
+      arrive(ETH, at, { network: "arb-mainnet" }),
+    ]);
+
+    expect(summary(lots.get(poolKey("arb-mainnet", null)))).toEqual([
+      ["2024-01-01T00:00:00Z", ETH, "bridge"],
+    ]);
+  });
+
+  // Bug: two carries landing on Base in one second counted as one, so a
+  // bridge onward that second took the January carry's date, although it may
+  // have left when only the March carry had arrived.
+  it("dates on arrival what a same-second onward bridge takes from two carries", () => {
+    const at = "2024-09-01T12:00:00Z";
+    const lots = replayLots([
+      arrive(ETH, "2024-01-01T00:00:00Z"),
+      arrive(ETH, "2024-03-01T00:00:00Z", { network: "arb-mainnet" }),
+      send(ETH, "2024-09-01T11:58:00Z", { network: "arb-mainnet" }),
+      send(ETH, "2024-09-01T11:59:00Z"),
+      bridged(ETH, at),
+      bridged(ETH, at),
+      send(ETH, at, { network: "base-mainnet" }),
+      arrive(ETH, "2024-09-01T12:05:00Z", { network: "opt-mainnet" }),
+    ]);
+
+    expect(summary(lots.get(OPT_POOL))).toEqual([["2024-09-01T12:05:00Z", ETH, "transfer"]]);
   });
 
   // Bug: each sent Lot was rescaled on its own, so the fractions of a unit

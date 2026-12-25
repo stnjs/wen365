@@ -191,6 +191,43 @@ describe("getLots", () => {
     },
   );
 
+  // Bug: a bridge onward in the second a carry landed on Base, which already
+  // held March ETH, took the carry's January date, although it may have left
+  // before the carry arrived. 1/64 ETH of gas on Base is set aside first.
+  it("dates on arrival what a same-second onward bridge takes from a carry", async () => {
+    const at = "2024-09-01T12:00:00Z";
+    const balances = createInMemoryBalanceSource([
+      token({ network: "base-mainnet", tokenBalance: 1.484375, tokenValue: 2968.75 }),
+      token({ network: "opt-mainnet", tokenBalance: 1, tokenValue: 2000 }),
+    ]);
+    const transfers = createInMemoryTransferSource([
+      transfer({ direction: "in", amount: 2n * ETH, timestamp: "2024-01-01T00:00:00Z" }),
+      transfer({
+        direction: "in",
+        amount: ETH,
+        timestamp: "2024-03-01T00:00:00Z",
+        network: "base-mainnet",
+      }),
+      transfer({ direction: "out", amount: 2n * ETH, timestamp: "2024-09-01T11:59:00Z" }),
+      transfer({ direction: "in", amount: 2n * ETH, timestamp: at, network: "base-mainnet" }),
+      transfer({ direction: "out", amount: ETH / 2n, timestamp: at, network: "base-mainnet" }),
+      transfer({ direction: "out", amount: ETH, timestamp: at, network: "base-mainnet" }),
+      transfer({
+        direction: "in",
+        amount: ETH,
+        timestamp: "2024-09-01T12:05:00Z",
+        network: "opt-mainnet",
+      }),
+    ]);
+
+    const lots = await getLots(WALLET, balances, transfers);
+
+    const optimism = lots.tokens.find(t => t.network === "opt-mainnet");
+    expect(optimism?.lots).toEqual([
+      { acquiredAt: "2024-09-01T12:05:00Z", amount: 1, value: 2000, origin: "transfer" },
+    ]);
+  });
+
   describe("when a transfer lands while the balance and history are read", () => {
     afterEach(() => {
       vi.useRealTimers();
