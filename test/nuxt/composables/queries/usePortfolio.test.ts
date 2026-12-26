@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { defineComponent, h, ref } from "vue";
 import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
@@ -6,17 +6,29 @@ import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { usePortfolio } from "~/composables/queries/usePortfolio";
 import { DEMO_PORTFOLIO } from "~/utils/demoData";
 
-// $fetch is the process boundary — the only thing this composable talks to
-// outside of TanStack. Per test/AGENTS.md §2 we mock $fetch and let the real
-// TanStack Query run. Since Nuxt 4.5, `$fetch` is an auto-import bound when
-// `#build/fetch.mjs` loads, so reassigning `globalThis.$fetch` here is too late.
-const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
-mockNuxtImport("$fetch", () => mockFetch);
+// $fetch is the real HTTP client Nuxt ships (ofetch) with the network under it
+// stood in, so a retry inside the client counts as a read (test/AGENTS.md).
+const { network, client } = await vi.hoisted(async () => {
+  const { createFetch } = await import("ofetch");
+  const network = vi.fn<typeof fetch>();
+  return { network, client: createFetch({ fetch: network }) };
+});
+mockNuxtImport("$fetch", () => client);
+
+const ADDRESS = "0x0000000000000000000000000000000000000001";
+const PORTFOLIO_URL = `/api/portfolio/${ADDRESS}`;
+
+function answer(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
 
 type Address = Parameters<typeof usePortfolio>[0];
 type DemoOpt = NonNullable<Parameters<typeof usePortfolio>[1]>["demo"];
 
-async function setupPortfolio(opts: { address: Address; demo?: DemoOpt }) {
+async function setupPortfolio(opts: { address: Address; demo?: DemoOpt; client?: QueryClient }) {
   let api!: ReturnType<typeof usePortfolio>;
 
   const Harness = defineComponent({
@@ -28,9 +40,8 @@ async function setupPortfolio(opts: { address: Address; demo?: DemoOpt }) {
 
   // Fresh, retry-disabled client per test so error cases don't trigger
   // exponential backoff and so cached results don't leak between tests.
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
-  });
+  const queryClient =
+    opts.client ?? new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
 
   await mountSuspended(Harness, {
     global: { plugins: [[VueQueryPlugin, { queryClient }]] },
@@ -41,14 +52,18 @@ async function setupPortfolio(opts: { address: Address; demo?: DemoOpt }) {
 
 describe("usePortfolio", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("does not fetch when address is null", async () => {
     const { api } = await setupPortfolio({ address: ref<string | null>(null) });
     await flushPromises();
 
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
     expect(api().data.value).toBeUndefined();
   });
 
@@ -56,7 +71,7 @@ describe("usePortfolio", () => {
     const { api } = await setupPortfolio({ address: ref("") });
     await flushPromises();
 
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
     expect(api().data.value).toBeUndefined();
   });
 
@@ -67,16 +82,12 @@ describe("usePortfolio", () => {
       totalValueChangePercent24h: 0,
       tokens: [],
     };
-    mockFetch.mockResolvedValue(portfolio);
+    network.mockImplementation(async () => answer(200, portfolio));
 
-    const { api } = await setupPortfolio({
-      address: ref("0x053cba8511f4ec58f175057162a31eb7bd0d812f"),
-    });
+    const { api } = await setupPortfolio({ address: ref(ADDRESS) });
     await flushPromises();
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      "/api/portfolio/0x053cba8511f4ec58f175057162a31eb7bd0d812f",
-    );
+    expect(network).toHaveBeenCalledWith(PORTFOLIO_URL, expect.anything());
     expect(api().data.value).toEqual(portfolio);
   });
 
@@ -87,17 +98,35 @@ describe("usePortfolio", () => {
     });
     await flushPromises();
 
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
     expect(api().data.value).toEqual(DEMO_PORTFOLIO);
   });
 
   it("surfaces fetch errors as a query error", async () => {
-    mockFetch.mockRejectedValue(new Error("API Error"));
+    network.mockImplementation(async () =>
+      answer(502, { statusCode: 502, message: "Upstream service failed" }),
+    );
 
-    const { api } = await setupPortfolio({ address: ref("0xabc") });
+    const { api } = await setupPortfolio({ address: ref(ADDRESS) });
     await flushPromises();
 
     expect(api().isError.value).toBe(true);
-    expect(api().error.value).toMatchObject({ message: "API Error" });
+    expect(api().error.value).toMatchObject({ statusCode: 502 });
+  });
+
+  // Intent: a bug fix. ofetch retried each failed GET once by itself, under
+  // TanStack's own retries, so one failed load read the endpoint eight times.
+  it("reads the Portfolio once per try when every read fails", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    network.mockImplementation(async () =>
+      answer(502, { statusCode: 502, message: "Upstream service failed" }),
+    );
+
+    const { api } = await setupPortfolio({ address: ref(ADDRESS), client: new QueryClient() });
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    // The first try and TanStack's default three retries.
+    expect(network).toHaveBeenCalledTimes(4);
+    expect(api().isError.value).toBe(true);
   });
 });
