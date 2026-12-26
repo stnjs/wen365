@@ -3,10 +3,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import process from "node:process";
 import { printJson, readFlag, runCli } from "./lib/cli.mjs";
-import { git, lines, nulFields, repoRoot, resolveBase } from "./lib/git.mjs";
+import { git, lines, nulFields, readBranch } from "./lib/git.mjs";
 import { listMarkdown } from "./lib/markdown.mjs";
 import { isCheckedByHand, parsePattern } from "./lib/pattern.mjs";
-import { NoContractError, findPlan } from "./plan.mjs";
+import { NoContractError, planOf } from "./plan.mjs";
 
 /**
  * @typedef {{
@@ -32,9 +32,8 @@ import { NoContractError, findPlan } from "./plan.mjs";
  * @returns {ReviewContext}
  */
 export function buildReviewContext({ cwd = process.cwd(), base } = {}) {
-  const root = repoRoot(cwd);
-  const baseRef = resolveBase(root, base);
-  const mergeBase = git(["merge-base", baseRef, "HEAD"], root);
+  const branch = readBranch(cwd, base);
+  const { root, baseRef, mergeBase } = branch;
   const range = `${mergeBase}..HEAD`;
   const commits = lines(git(["log", "--no-merges", "--format=%h%x09%s", range], root)).map(line => {
     const [sha = "", ...subject] = line.split("\t");
@@ -50,7 +49,7 @@ export function buildReviewContext({ cwd = process.cwd(), base } = {}) {
     agentsFiles: agentsFilesFor(root, changedFiles),
     adrs: listMarkdown(root, "docs/adr").filter(path => !path.endsWith("/0000-template.md")),
     patterns: patternsToCheck(root),
-    ...planPaths(root, base),
+    ...planPaths(branch),
   };
 }
 
@@ -86,13 +85,13 @@ function patternsToCheck(root) {
 }
 
 /**
- * @param {string} root
- * @param {string | undefined} base
+ * @param {import("./lib/git.mjs").Branch} branch
  * @returns {{ contract: string | null, selfCheck: string | null }}
  */
-function planPaths(root, base) {
+function planPaths(branch) {
+  const { root } = branch;
   try {
-    const plan = findPlan({ cwd: root, base });
+    const plan = planOf(branch);
     const selfCheck = `${plan.folder}/self-check.md`;
     return {
       contract: plan.contractPath,

@@ -44,6 +44,26 @@ export function resolveBase(cwd, preferred) {
 }
 
 /**
+ * @typedef {{ root: string, baseRef: string, mergeBase: string }} Branch
+ */
+
+/**
+ * Where the branch checked out in `cwd` stands: the repo root, the base ref
+ * (see {@link resolveBase}) and the commit where the branch left it. Resolve it
+ * once and pass it on, so a script that runs several reads launches git fewer
+ * times.
+ *
+ * @param {string} cwd
+ * @param {string} [base]
+ * @returns {Branch}
+ */
+export function readBranch(cwd, base) {
+  const root = repoRoot(cwd);
+  const baseRef = resolveBase(root, base);
+  return { root, baseRef, mergeBase: git(["merge-base", baseRef, "HEAD"], root) };
+}
+
+/**
  * Top-level directory of the repository containing `cwd`.
  *
  * @param {string} cwd
