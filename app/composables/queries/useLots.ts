@@ -34,7 +34,13 @@ function retryOnce(failureCount: number, error: unknown): boolean {
 // Reads still under way when the Session changed. The mark sits on the query the
 // card and the page share, not in one view: a view opened during the read joins
 // it, and the view that saw the Session change may close before the refusal.
-const readsOutlivingSessionChange = new WeakSet<Query>();
+// It holds how many reads the query had finished at the change, so only the
+// read then under way can spend it: one that finished while neither view was
+// open leaves the count past it, and a later read's refusal earns nothing.
+const finishedReadsAtSessionChange = new WeakMap<Query, number>();
+
+const finishedReads = (query: Query): number =>
+  query.state.dataUpdateCount + query.state.errorUpdateCount;
 
 export const useLots = (
   address: MaybeRef<string | null | undefined>,
@@ -78,13 +84,17 @@ export const useLots = (
   };
   watch(user, () => {
     const shared = sharedQuery();
-    if (query.isFetching.value && shared) readsOutlivingSessionChange.add(shared);
+    if (query.isFetching.value && shared)
+      finishedReadsAtSessionChange.set(shared, finishedReads(shared));
     else refetchIfRefused();
   });
   watch(query.isFetching, fetching => {
     const shared = sharedQuery();
-    if (fetching || !shared || !readsOutlivingSessionChange.delete(shared)) return;
-    refetchIfRefused();
+    if (fetching || !shared) return;
+    const finishedAtChange = finishedReadsAtSessionChange.get(shared);
+    if (finishedAtChange === undefined) return;
+    finishedReadsAtSessionChange.delete(shared);
+    if (finishedReads(shared) === finishedAtChange + 1) refetchIfRefused();
   });
 
   return query;
