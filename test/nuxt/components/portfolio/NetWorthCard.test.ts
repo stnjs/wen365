@@ -42,7 +42,7 @@ describe("NetWorthCard", () => {
   it("shows a missing totalValue as $0 without cents", async () => {
     const wrapper = await mountCard({});
     expect(wrapper.text()).toContain("$0");
-    expect(wrapper.text()).not.toContain(".00");
+    expect(wrapper.text()).not.toContain("$0.");
   });
 
   it("hides the 24h badge when delta data is absent", async () => {

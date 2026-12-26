@@ -11,7 +11,8 @@ import { makeDatedLot } from "../../../factories/lots";
 // their whole value), and says every dated Lot is long-term when none counts
 // down. Amended on review of the pull request: Next up shows the three soonest
 // upcoming Lots and counts them all ("3 of 8 lots"), each row with its amount,
-// today's value and Network; every dollar value shows cents.
+// today's value and Network. Every dollar value shows two decimals, or none
+// when both are zero, as everywhere else in the app.
 //
 // Instants sit at local noon, so each calendar date is the one written in any
 // time zone the runner uses. Today is 25 Dec 2026, and a Lot becomes long-term
