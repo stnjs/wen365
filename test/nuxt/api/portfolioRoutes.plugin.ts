@@ -29,6 +29,8 @@ export const WALLETS = {
 
 /** A nonce `spend_nonce` cannot record, as before the project's Supabase has the function. */
 export const UNRECORDABLE_NONCE = "unrecordable0nonce";
+/** A nonce whose `spend_nonce` call cannot reach Supabase. */
+export const UNREACHABLE_NONCE = "unreachable0nonce";
 
 /** What the `spent_nonces` table's unique key holds, for this server's life. */
 const spentNonces = new Set<string>();
@@ -41,6 +43,9 @@ function spendNonceAnswer(body: Record<string, unknown>): Response {
       { code: "PGRST202", message: "Could not find the function", details: null, hint: null },
       { status: 404 },
     );
+  }
+  if (nonce === UNREACHABLE_NONCE) {
+    throw new TypeError("fetch failed: supabase.test is unreachable");
   }
   const fresh = !spentNonces.has(nonce);
   spentNonces.add(nonce);
