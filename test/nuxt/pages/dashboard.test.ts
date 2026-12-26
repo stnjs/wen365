@@ -74,10 +74,9 @@ const upstreamFailed = () => answer(502, { statusCode: 502, message: "Upstream s
 // The Portfolio answers as the test says; Snapshot history fails as well, as in
 // an outage, and the Lots belong to the holding-period card's own tests.
 function portfolioAnswers(portfolio: () => Response) {
-  network.mockImplementation(async input => {
-    const url = String(input instanceof Request ? input.url : input);
-    return url.endsWith(PORTFOLIO_URL) ? portfolio() : upstreamFailed();
-  });
+  network.mockImplementation(async input =>
+    String(input).endsWith(PORTFOLIO_URL) ? portfolio() : upstreamFailed(),
+  );
 }
 
 const portfolioReads = () =>

@@ -46,7 +46,7 @@ const props = defineProps<NetWorthCardProps>();
 
 // Split the shared format at its decimal point so the total follows the same
 // rule as every other dollar value: no cents part when they round to zero.
-const totalParts = computed<string[]>(() => formatCurrency(props.totalValue ?? 0).split("."));
+const totalParts = computed<string[]>(() => formatCurrency(props.totalValue || 0).split("."));
 const dollars = computed<string>(() => totalParts.value[0] ?? "");
 const cents = computed<string | undefined>(() => totalParts.value[1]);
 
