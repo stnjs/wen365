@@ -37,6 +37,7 @@ path: full
 - @coderabbitai `app/components/holdingPeriod/HoldingPeriodBar.vue:49` the bar's segments had no accessible name, since Nuxt UI reads `label` and the code set `name` → `missing-accessible-name`
 - @coderabbitai `app/composables/queries/useLots.ts:55` an unwatched Lots answer was dropped after TanStack's default five minutes, and the test client's `gcTime: Infinity` hid it → `stand-in-drifts-from-port`
 - @coderabbitai `app/composables/queries/useLots.ts:64` a read under way at sign-in that was refused afterwards left the expired-Session state up → `async-race-unhandled`
+- @coderabbitai `app/composables/queries/useLots.ts:79` only the view that saw the sign-in marked its read, so a view opened during that read showed its refusal as an expired Session → `async-race-unhandled`
 - @coderabbitai `test/nuxt/utils/demoLots.test.ts:27` the demo balance test skipped a demo Token missing from the demo Lots → `test-asserts-too-little`
 
 ## Self-caught
