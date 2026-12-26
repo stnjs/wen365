@@ -168,8 +168,10 @@ function lotCount(mark: TimelineMark): string {
   return mark.count > 1 ? ` · ${mark.count} lots` : "";
 }
 
-// A label as wide as "999.0000 · $99,999 · 12 lots" with its dot, in pixels.
-const LABEL_PX = 184;
+// A label as wide as "999.0000 · $99,999.00 · 12 lots", from the left edge of
+// its dot, in pixels as measured in Chrome: a neighbour placed one width later
+// in the same row keeps its dot clear of this label's text.
+const LABEL_PX = 208;
 // A lane of one row is 4 rem tall with its labels 0.75 rem from the top; each
 // further row adds the height of a two-line label plus a gap.
 const LANE_REM = 4;
