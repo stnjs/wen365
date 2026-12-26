@@ -35,32 +35,29 @@ const gitIn =
 // A git launch takes about 10 ms on an idle machine and a few hundred under heavy
 // load, and every launch counts against Vitest's test and hook timeouts. So the
 // starting repo is built once per test file and copied for each case.
-const templates = new Map<string, string>();
-// Registered while a test file imports this module, so each file removes its own templates.
+let template: string | undefined;
+// Registered while a test file imports this module, so each file removes its own template.
 afterAll(() => {
-  for (const dir of templates.values()) rmSync(dir, { recursive: true, force: true });
-  templates.clear();
+  if (template !== undefined) rmSync(template, { recursive: true, force: true });
+  template = undefined;
 });
 
-const templateFor = (branch: string) => {
-  const existing = templates.get(branch);
-  if (existing !== undefined) return existing;
-
+const makeTemplate = () => {
   const dir = mkdtempSync(join(tmpdir(), "wen-agent-workflow-template-"));
   const git = gitIn(dir);
   git("init", "--quiet", "--initial-branch=main");
   writeFileSync(join(dir, "README.md"), "# fixture\n");
   git("add", "--all");
   git("commit", "--quiet", "-m", "chore: init");
-  git("checkout", "--quiet", "-b", branch);
-  templates.set(branch, dir);
+  git("checkout", "--quiet", "-b", "feat/example");
   return dir;
 };
 
-/** A throwaway repo with one commit on `main`, checked out on a feature branch. No remote. */
-export const makeGitRepo = (branch = "feat/example"): GitRepo => {
+/** A throwaway repo with one commit on `main`, checked out on `feat/example`. No remote. */
+export const makeGitRepo = (): GitRepo => {
   const dir = mkdtempSync(join(tmpdir(), "wen-agent-workflow-"));
-  cpSync(templateFor(branch), dir, { recursive: true });
+  template ??= makeTemplate();
+  cpSync(template, dir, { recursive: true });
   const git = gitIn(dir);
   const write = (path: string, content: string) => {
     const full = join(dir, path);
