@@ -13,12 +13,8 @@
   }
 }
 
-/* The Reown wallet window. Once app.vue sets --apkt-font-family, AppKit stops
-   loading its own fonts but swaps in Inter only for its regular font token. Its
-   mono token, which every button label uses, keeps naming a font that never
-   loads, so the labels fell back to the browser's serif. AppKit has no theme
-   variable for that token, and it appends its own :root style after this
-   stylesheet, so this rule needs html:root to win. */
+/* The wallet window's button labels use AppKit's mono font, which stops loading
+   once app.vue sets --apkt-font-family. html:root outranks AppKit's own :root. */
 html:root {
   --apkt-fontFamily-mono: var(--font-sans);
 }
