@@ -45,6 +45,9 @@ importers:
       '@wagmi/vue':
         specifier: ^0.3.2
         version: 0.3.4(65aada4f9b8ab2479d97528e574bf682)
+      buffer:
+        specifier: 6.0.3
+        version: 6.0.3
       date-fns:
         specifier: ^4.1.0
         version: 4.4.0
