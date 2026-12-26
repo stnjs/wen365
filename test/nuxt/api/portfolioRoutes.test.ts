@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { resolve } from "node:path";
+import { createEvent, sealSession, unsealSession } from "h3";
 import { setup, fetch, url } from "@nuxt/test-utils/e2e";
 import type { PrivateKeyAccount } from "viem/accounts";
 import { createSiweMessage } from "viem/siwe";
@@ -11,8 +14,14 @@ import { WALLETS } from "./portfolioRoutes.plugin";
 // dust floor with each Token's balance and value, marks a too-long history,
 // fails whole with the upstream error and answers 429 past the per-IP limit;
 // the Portfolio and history routes check the Session owner the same way.
+// The Session lifetime contract of 2026-12-26 adds that a Session older than
+// seven days, counted from its sign-in, reads as no Session on these routes.
 // Every case runs through the booted Nitro server: a real sign-in gives the
 // Session, and portfolioRoutes.plugin.ts answers Alchemy at the network edge.
+
+const SESSION_PASSWORD = "throwaway-test-session-password-32+chars";
+const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 
 await setup({
   server: true,
@@ -23,7 +32,7 @@ await setup({
   env: {
     // nuxt-auth-utils seals the Session cookie with this password and answers
     // 500 ("Empty password") before it can answer 401 when none is set.
-    NUXT_SESSION_PASSWORD: "throwaway-test-session-password-32+chars",
+    NUXT_SESSION_PASSWORD: SESSION_PASSWORD,
     NUXT_ALCHEMY_API_KEY: "test-key",
     NUXT_PUBLIC_REOWN_PROJECT_ID: "test-project",
     // Sign-in registers the Wallet without waiting; the plugin refuses that
@@ -44,8 +53,38 @@ function sessionCookie(res: Response): string {
     .join("; ");
 }
 
-async function signIn(account: PrivateKeyAccount): Promise<string> {
-  const nonceRes = await fetch("/api/auth/nonce");
+const SESSION_CONFIG = { name: "nuxt-session", password: SESSION_PASSWORD };
+
+function emptyEvent() {
+  const req = new IncomingMessage(new Socket());
+  return createEvent(req, new ServerResponse(req));
+}
+
+/**
+ * A Session cookie sealed the way the server sealed one before Sessions had a
+ * lifetime, with no expiry of its own, for a Session begun `beganAgoMs` ago.
+ */
+async function sealedSession(beganAgoMs: number, data: Record<string, unknown>): Promise<string> {
+  const event = emptyEvent();
+  event.context.sessions = {
+    [SESSION_CONFIG.name]: { id: crypto.randomUUID(), createdAt: Date.now() - beganAgoMs, data },
+  };
+  return `${SESSION_CONFIG.name}=${await sealSession(event, SESSION_CONFIG)}`;
+}
+
+function sessionSetCookie(res: Response): string | undefined {
+  return res.headers
+    .getSetCookie()
+    .filter(line => line.startsWith(`${SESSION_CONFIG.name}=`))
+    .at(-1);
+}
+
+const signedInAs = (account: PrivateKeyAccount) => ({
+  user: { address: account.address, chainId: 1 },
+});
+
+async function signInResponse(account: PrivateKeyAccount, cookie?: string): Promise<Response> {
+  const nonceRes = await fetch("/api/auth/nonce", { headers: cookie ? { cookie } : {} });
   const server = new URL(url("/"));
   const message = createSiweMessage({
     address: account.address,
@@ -56,11 +95,15 @@ async function signIn(account: PrivateKeyAccount): Promise<string> {
     version: "1",
     issuedAt: new Date(),
   });
-  const res = await fetch("/api/auth/verify", {
+  return fetch("/api/auth/verify", {
     method: "POST",
     headers: { "content-type": "application/json", cookie: sessionCookie(nonceRes) },
     body: JSON.stringify({ message, signature: await account.signMessage({ message }) }),
   });
+}
+
+async function signIn(account: PrivateKeyAccount): Promise<string> {
+  const res = await signInResponse(account);
   expect(res.status).toBe(200);
   return sessionCookie(res);
 }
@@ -90,6 +133,18 @@ describe.each([
     );
   });
 
+  it("answers 401 to the path Wallet's Session signed in seven days and a minute ago", async () => {
+    const cookie = await sealedSession(SESSION_LIFETIME_MS + MINUTE_MS, signedInAs(WALLETS.mixed));
+
+    expect((await read(WALLETS.mixed.address, cookie)).status).toBe(401);
+  });
+
+  it("answers 200 to the path Wallet's Session signed in a minute short of seven days ago", async () => {
+    const cookie = await sealedSession(SESSION_LIFETIME_MS - MINUTE_MS, signedInAs(WALLETS.mixed));
+
+    expect((await read(WALLETS.mixed.address, cookie)).status).toBe(200);
+  });
+
   it("answers 400 for a malformed Address", async () => {
     const cookie = await signIn(WALLETS.mixed);
 
@@ -108,6 +163,48 @@ describe.each([
 
     expect((await read(WALLETS.mixed.address.toLowerCase(), cookie)).status).toBe(200);
     expect((await read(WALLETS.mixed.address, cookie)).status).toBe(200);
+  });
+});
+
+describe("Session lifetime", () => {
+  it("starts the seven days at a sign-in made on a visitor's earlier cookie", async () => {
+    const earlier = await sealedSession(SESSION_LIFETIME_MS - 60 * MINUTE_MS, {});
+    const signedInAt = Date.now();
+
+    const res = await signInResponse(WALLETS.mixed, earlier);
+
+    expect(res.status).toBe(200);
+    const setCookie = sessionSetCookie(res) ?? "";
+    const sealed = setCookie.slice(SESSION_CONFIG.name.length + 1).split(";")[0] ?? "";
+    const session = await unsealSession(emptyEvent(), SESSION_CONFIG, sealed);
+    expect(session.createdAt).toBeGreaterThanOrEqual(signedInAt);
+    // A cookie's Expires holds whole seconds.
+    const expires = Date.parse(setCookie.match(/expires=([^;]+)/i)?.[1] ?? "");
+    expect(expires).toBeGreaterThanOrEqual(signedInAt + SESSION_LIFETIME_MS - 1000);
+  });
+
+  it("answers an expired Session at /api/auth/session as it answers no Session", async () => {
+    const expired = await sealedSession(SESSION_LIFETIME_MS + MINUTE_MS, signedInAs(WALLETS.mixed));
+
+    const withExpired = await fetch("/api/auth/session", { headers: { cookie: expired } });
+    const withNone = await fetch("/api/auth/session");
+
+    expect([withExpired.status, await withExpired.text()]).toEqual([
+      withNone.status,
+      await withNone.text(),
+    ]);
+  });
+
+  it("replaces an expired Session with a sign-in made while the browser holds it", async () => {
+    const expired = await sealedSession(SESSION_LIFETIME_MS + MINUTE_MS, signedInAs(WALLETS.mixed));
+
+    const res = await signInResponse(WALLETS.mixed, expired);
+    const cookie = sessionCookie(res);
+
+    expect(res.status).toBe(200);
+    expect(
+      (await fetch(`/api/portfolio/${WALLETS.mixed.address}`, { headers: { cookie } })).status,
+    ).toBe(200);
   });
 });
 

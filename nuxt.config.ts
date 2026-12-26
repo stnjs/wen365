@@ -53,6 +53,14 @@ export default defineNuxtConfig({
     dataProvider: "alchemy",
     supportedNetworks: process.env.SUPPORTED_NETWORKS,
     cronSecret: process.env.CRON_SECRET,
+    session: {
+      // nuxt-auth-utils' own default; the real one comes from NUXT_SESSION_PASSWORD.
+      password: "",
+      // h3 refuses a Session cookie whose Session began longer ago than this, in
+      // seconds, and sets its expiry. Without it a sealed cookie works until the
+      // password changes. startUserSession begins a new Session at each sign-in.
+      maxAge: 7 * 24 * 60 * 60,
+    },
 
     // Public keys (exposed to client-side)
     public: {
