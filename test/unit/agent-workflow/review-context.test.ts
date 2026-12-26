@@ -111,6 +111,7 @@ describe("buildReviewContext", () => {
   it("points at the self-check once the plan folder has one", () => {
     repo.write(`${FOLDER}/contract.md`, makeContract());
     repo.write(`${FOLDER}/self-check.md`, makeSelfCheck());
+    repo.commit("docs(plan): Multiple Wallets per Session");
 
     expect(buildReviewContext({ cwd: repo.dir }).selfCheck).toBe(`${FOLDER}/self-check.md`);
   });
