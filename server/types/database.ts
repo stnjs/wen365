@@ -65,6 +65,21 @@ export type Database = {
           },
         ];
       };
+      spent_nonces: {
+        Row: {
+          expires_at: string;
+          nonce: string;
+        };
+        Insert: {
+          expires_at: string;
+          nonce: string;
+        };
+        Update: {
+          expires_at?: string;
+          nonce?: string;
+        };
+        Relationships: [];
+      };
       wallets: {
         Row: {
           address: string;
@@ -94,6 +109,10 @@ export type Database = {
       get_or_create_wallet: {
         Args: { wallet_address: string };
         Returns: string;
+      };
+      spend_nonce: {
+        Args: { nonce_value: string; nonce_expires_at: string };
+        Returns: boolean;
       };
     };
     Enums: {
