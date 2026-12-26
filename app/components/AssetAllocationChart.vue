@@ -45,11 +45,9 @@
           }}</UBadge>
         </template>
       </template>
-      <template v-else>
+      <template v-else-if="props.totalValue !== undefined">
         <span class="text-xs text-dimmed font-light">Total Portfolio Value:</span>
-        <span class="text-default text-xl font-medium">{{
-          formatCurrency(props.totalValue || 0)
-        }}</span>
+        <span class="text-default text-xl font-medium">{{ formatCurrency(props.totalValue) }}</span>
         <UBadge color="success" variant="subtle" size="md">{{ formatPercent(100) }}</UBadge>
       </template>
     </div>

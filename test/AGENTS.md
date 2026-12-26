@@ -316,7 +316,7 @@ it("filters out tokens with zero value", () => {
 
 **Tier 4 — defer:**
 
-- Full-page tests for pure layout pages (`dashboard.vue`, `index.vue`).
+- Full-page tests for pure layout pages (`index.vue`). `dashboard.vue` decides what a failed Portfolio load shows, so `test/nuxt/pages/dashboard.test.ts` mounts it with the network under `$fetch` and the wallet's account stood in, and with the charts stubbed.
 - Browser e2e (Playwright/Cypress through real wallet flow). Defer until features stabilize and a regression class consistently escapes Tiers 1–3.
 
 **Heuristic for adding tests after a feature:**
