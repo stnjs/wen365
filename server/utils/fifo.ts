@@ -139,13 +139,13 @@ interface SentLots {
   decimals: number;
 }
 
-/** A piece of what a pool's bridges took together at one instant, oldest first. */
+/** A piece of what a pool's bridges took together at one instant. */
 interface TakenPart {
   lot: Lot;
   datedOnArrival: boolean;
 }
 
-/** The units at positions [from, from + amount) of what the bridges took together. */
+/** The units at positions [from, from + amount) of what the bridges took together, oldest first. */
 function unitsAt(taken: TakenPart[], from: bigint, amount: bigint, decimals: number): SentLots {
   const sent: SentLots = { lots: [], datedOnArrival: 0n, decimals };
   let start = 0n;
@@ -256,7 +256,7 @@ function sameInstantSteps(
  * set-aside units rejoin the pool at the end, where squaring with the balance
  * removes them.
  *
- * Bridges leaving one pool at one instant come in no order either, and the
+ * The data gives no order to bridges leaving one pool at one instant, and the
  * one replayed first would take the oldest units. So they take together: the
  * pool loses the oldest units of their total, and each bridge carries the
  * units it would have taken leaving last, the newest of that take, as much as
