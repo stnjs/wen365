@@ -1,8 +1,6 @@
 /**
- * Repository for spent sign-in nonces, the `spent_nonces` table.
- *
- * A nonce is spent once it has signed a Wallet in. The record must outlive the
- * nonce's own expiry, since until then its cookie still passes every other check.
+ * Spent sign-in nonces, the `spent_nonces` table. A record must last until its
+ * nonce expires, since until then the nonce's cookie passes every other check.
  */
 export interface NonceRepo {
   /**

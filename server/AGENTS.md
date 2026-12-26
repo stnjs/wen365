@@ -14,7 +14,7 @@ Three ADRs shape this directory. Read them before writing server code:
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `server/api/`       | HTTP edge. Auth, validation, build repos, call services, `toHttp` on failure.                                             |
 | `server/services/`  | Business logic and orchestration. Takes repo interfaces, never sees `H3Event`.                                            |
-| `server/repos/`     | Persistence. Supabase adapters plus in-memory adapters for tests.                                                         |
+| `server/repos/`     | Persistence. Supabase adapters, plus in-memory adapters for the services' unit tests.                                     |
 | `server/providers/` | Data provider ports and adapters: `BalanceSource`, `TransferSource`, `alchemy/`, in-memory sources, `providersFromEvent`. |
 | `server/errors/`    | `DomainError` factories, `toHttp`, `wrapUpstream`.                                                                        |
 | `server/mappers/`   | Pure functions turning Alchemy shapes into DTOs from `shared/types/`.                                                     |

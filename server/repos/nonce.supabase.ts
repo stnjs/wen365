@@ -5,10 +5,8 @@ import type { NonceRepo } from "./nonce.repo";
 type SupabaseAdmin = ReturnType<typeof useSupabaseAdmin>;
 
 /**
- * Supabase-backed implementation of NonceRepo, through the `spend_nonce`
- * function in docs/SUPABASE_SETUP.md, which records and reports in one statement.
- * Any error, a missing function included, throws `upstreamFailed("supabase")`,
- * so a sign-in whose nonce cannot be recorded is refused.
+ * Calls `spend_nonce` from docs/SUPABASE_SETUP.md. Any error, a missing function
+ * included, throws, so a nonce that cannot be recorded never signs in.
  */
 export function createSupabaseNonceRepo(supabase: SupabaseAdmin): NonceRepo {
   return {

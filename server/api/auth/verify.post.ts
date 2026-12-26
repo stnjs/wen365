@@ -36,8 +36,7 @@ export default defineEventHandler(async event => {
       throw preconditionFailed("Nonce not found — request a new nonce first");
     }
 
-    // The server sets an expiry with every nonce; without one, nothing would
-    // tell the record of a spent nonce how long to stay.
+    // A spent nonce's record lasts until this expiry, so a nonce must carry one.
     if (!nonceExpiresAt || nonceExpiresAt < Date.now()) {
       throw preconditionFailed("Nonce has expired — request a new nonce");
     }
@@ -74,9 +73,7 @@ export default defineEventHandler(async event => {
       });
     }
 
-    // Spent only once the signature holds, so a forged signature cannot use up
-    // the nonce. The cookie that carried it stays valid until it expires, so the
-    // server-side record is what makes it sign in once.
+    // Spent only once the signature holds, so a forged signature cannot use up the nonce.
     const { wallets, nonces } = reposFromEvent(event);
     if (!(await nonces.spend(storedNonce, new Date(nonceExpiresAt)))) {
       throw preconditionFailed("Nonce already used — request a new nonce");
