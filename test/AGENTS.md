@@ -57,7 +57,7 @@ The test for "is this an exception": _would changing the assertion break a real 
 | `server/utils`, `server/mappers`, `server/errors` | nothing                                             | the function under test                                           |
 | `server/services/`                                | in-memory repos and in-memory Data provider sources | `server/utils`, `server/mappers`, retry logic, the service itself |
 | `server/api/<route>.ts`                           | Alchemy / Supabase                                  | the full Nitro request pipeline via `setup()` + `$fetch()`        |
-| `app/composables/queries/*`                       | `$fetch` only                                       | TanStack Query, the composable, real `QueryClient`                |
+| `app/composables/queries/*`                       | the network under `$fetch` only                     | `$fetch`, TanStack Query, the composable, real `QueryClient`      |
 | `app/components/**/*.vue`                         | stub Nuxt UI primitives (third-party)               | component logic, real DOM                                         |
 
 **Carve-out — child components in a parent test.** You may stub a child component inside a parent component's test **if and only if** the child has its own dedicated test. This avoids double-testing the child while keeping the parent test focused.
@@ -417,13 +417,17 @@ beforeEach(() => {
 });
 ```
 
-**Composable testing pattern (§2).** Mock at the process boundary — `$fetch` only. Let TanStack Query run. `$fetch` is a Nuxt auto-import (bound when `#build/fetch.mjs` loads since Nuxt 4.5), so mock it with `mockNuxtImport`; reassigning `global.$fetch` in the test module is too late to take effect.
+**Composable testing pattern (§2).** Stand in the network under the real client and let TanStack Query run. `$fetch` is a Nuxt auto-import (bound when `#build/fetch.mjs` loads since Nuxt 4.5), so replace it with `mockNuxtImport`; reassigning `global.$fetch` in the test module is too late to take effect. `$fetch` is ofetch, which retries a GET once by itself on a 408, 409, 425, 429, 500, 502, 503 or 504 answer and on a lost connection, and every query turns that off with `retry: false` (`app/AGENTS.md`). A `$fetch` stand-in hides those reads, so it cannot catch a query that forgets. `usePortfolio.test.ts`, `useLots.test.ts` and `LotsState.test.ts` do this:
 
 ```ts
 import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 
-const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
-mockNuxtImport("$fetch", () => mockFetch);
+const { network, client } = await vi.hoisted(async () => {
+  const { createFetch } = await import("ofetch");
+  const network = vi.fn<typeof fetch>();
+  return { network, client: createFetch({ fetch: network }) };
+});
+mockNuxtImport("$fetch", () => client);
 
 it("does not fetch when address is null", async () => {
   const address = ref<string | null>(null);
@@ -431,21 +435,12 @@ it("does not fetch when address is null", async () => {
   const { data } = usePortfolio(address);
   await flushPromises();
 
-  expect(mockFetch).not.toHaveBeenCalled();
+  expect(network).not.toHaveBeenCalled();
   expect(data.value).toBeUndefined();
 });
 ```
 
-When a test counts requests or reads the error a failed request throws (a retry rule, a per-IP limit, `Retry-After`), stand in the network under the real client instead. `$fetch` is ofetch, which retries a GET once by itself on a 408, 409, 425, 429, 500, 502, 503 or 504 answer and on a lost connection; a `$fetch` stand-in hides those reads. `useLots.test.ts` and `LotsState.test.ts` do this:
-
-```ts
-const { network, client } = await vi.hoisted(async () => {
-  const { createFetch } = await import("ofetch");
-  const network = vi.fn<typeof fetch>();
-  return { network, client: createFetch({ fetch: network }) };
-});
-mockNuxtImport("$fetch", () => client);
-```
+A test that neither counts requests nor reads the error a failed request throws may stand in `$fetch` itself, with `const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }))` and `mockNuxtImport("$fetch", () => mockFetch)`, as `HoldingPeriodCard.test.ts` does.
 
 **Component testing pattern (§4).** Stub external UI primitives to expose semantic attributes (the `uiStubs` object in §4); render real DOM otherwise.
 
