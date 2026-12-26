@@ -115,6 +115,7 @@ describe("dashboard", () => {
   });
 
   afterEach(() => {
+    useUserSession().session.value = null;
     vi.useRealTimers();
   });
 
@@ -175,6 +176,33 @@ describe("dashboard", () => {
 
     expect(portfolioReads()).toBe(reads + 1);
     expect(wrapper.text()).not.toContain(NOT_LOADED);
+    expect(wrapper.text()).toContain("$9,432");
+  });
+
+  it("keeps a loaded Portfolio on screen when a later refresh fails", async () => {
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+    const wrapper = await mountDashboard();
+    portfolioAnswers(upstreamFailed);
+
+    window.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(7000);
+
+    expect(wrapper.text()).not.toContain(NOT_LOADED);
+    expect(wrapper.text()).toContain("$9,432");
+  });
+
+  it("reads the Portfolio again once a slow sign-in brings a Session", async () => {
+    portfolioAnswers(() => answer(401, { statusCode: 401, message: "Unauthorized" }));
+    const wrapper = await mountDashboard();
+    await vi.advanceTimersByTimeAsync(7000);
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+
+    useUserSession().session.value = {
+      id: "session-1",
+      user: { address: "0x0000000000000000000000000000000000000001", chainId: 1 },
+    };
+    await flushPromises();
+
     expect(wrapper.text()).toContain("$9,432");
   });
 });

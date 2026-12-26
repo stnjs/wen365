@@ -114,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, watch } from "vue";
 import type { ButtonProps } from "@nuxt/ui";
 import { usePortfolio } from "~/composables/queries/usePortfolio";
 import { useAppKitAccount } from "@reown/appkit/vue";
@@ -129,6 +129,7 @@ const accountData = useAppKitAccount();
 const address = computed<string | undefined>(() => accountData.value?.address);
 
 const { isDemoMode } = useDemoMode();
+const { user } = useUserSession();
 const showDemo = computed<boolean>(() => isDemoMode.value && !address.value);
 
 const {
@@ -164,6 +165,13 @@ const tryAgain = computed<ButtonProps>(() => ({
   loading: isFetching.value,
   onClick: () => void refetchPortfolio(),
 }));
+
+// The wallet connects before it signs in, so a slow sign-in leaves every read
+// of the load refused. Nothing else reads the Portfolio again once the Session
+// arrives.
+watch(user, signedIn => {
+  if (signedIn && portfolioFailed.value) void refetchPortfolio();
+});
 
 onMounted(async () => {
   if (address.value) {
