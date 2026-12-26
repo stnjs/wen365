@@ -6,8 +6,11 @@
           >Total Net Worth</span
         >
         <div class="text-4xl text-default font-semibold tracking-tight mt-1 mb-2">
-          <span>{{ dollars }}</span
-          ><span v-if="cents" class="text-2xl">.{{ cents }}</span>
+          <USkeleton v-if="props.totalValue === undefined" class="h-10 w-40" />
+          <template v-else>
+            <span>{{ dollars }}</span
+            ><span v-if="cents" class="text-2xl">.{{ cents }}</span>
+          </template>
         </div>
         <div class="flex items-center gap-2">
           <UBadge
@@ -43,7 +46,7 @@ const props = defineProps<NetWorthCardProps>();
 
 // Split the shared format at its decimal point so the total follows the same
 // rule as every other dollar value: no cents part when they round to zero.
-const totalParts = computed<string[]>(() => formatCurrency(props.totalValue || 0).split("."));
+const totalParts = computed<string[]>(() => formatCurrency(props.totalValue ?? 0).split("."));
 const dollars = computed<string>(() => totalParts.value[0] ?? "");
 const cents = computed<string | undefined>(() => totalParts.value[1]);
 

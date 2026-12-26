@@ -130,14 +130,37 @@ describe("dashboard", () => {
     expect(tryAgain(wrapper)).toBeDefined();
   });
 
-  it("shows no figures of an empty Portfolio once every read has failed", async () => {
+  it("shows the message in place of the net worth once every read has failed", async () => {
     portfolioAnswers(upstreamFailed);
     const wrapper = await mountDashboard();
 
     await vi.advanceTimersByTimeAsync(7000);
 
+    expect(wrapper.text()).not.toContain("Total Net Worth");
+  });
+
+  it.each([
+    ["while the reads of the load are retried", 1000],
+    ["once every read has failed", 7000],
+  ])("shows no figures of an empty Portfolio %s", async (_case, ms) => {
+    portfolioAnswers(upstreamFailed);
+    const wrapper = await mountDashboard();
+
+    await vi.advanceTimersByTimeAsync(ms);
+
     expect(wrapper.text()).not.toContain("$0");
     expect(wrapper.text()).not.toContain("No data");
+  });
+
+  it("keeps the message up while Try again reads", async () => {
+    portfolioAnswers(upstreamFailed);
+    const wrapper = await mountDashboard();
+    await vi.advanceTimersByTimeAsync(7000);
+
+    await tryAgain(wrapper)?.trigger("click");
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(wrapper.text()).toContain(NOT_LOADED);
   });
 
   it("shows the Portfolio once Try again reads it", async () => {
