@@ -183,10 +183,12 @@ describe("dashboard", () => {
     portfolioAnswers(() => answer(200, PORTFOLIO));
     const wrapper = await mountDashboard();
     portfolioAnswers(upstreamFailed);
+    const reads = portfolioReads();
 
     window.dispatchEvent(new Event("visibilitychange"));
     await vi.advanceTimersByTimeAsync(7000);
 
+    expect(portfolioReads()).toBeGreaterThan(reads);
     expect(wrapper.text()).not.toContain(NOT_LOADED);
     expect(wrapper.text()).toContain("$9,432");
   });
