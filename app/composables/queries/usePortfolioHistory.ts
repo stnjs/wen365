@@ -25,7 +25,8 @@ export const usePortfolioHistory = (
       // A plain string URL: matching a template-literal URL against Nitro's typed
       // routes exceeds TypeScript's comparison depth (TS2321) as routes grow.
       const url: string = `/api/portfolio/${walletAddress.value}/history`;
-      return $fetch<PortfolioHistoryDto>(url, { query: { days: days.value } });
+      // ofetch would retry a failed GET once more by itself; TanStack's retry is the only rule.
+      return $fetch<PortfolioHistoryDto>(url, { query: { days: days.value }, retry: false });
     },
     enabled: computed<boolean>(() => isDemo.value || !!walletAddress.value),
     staleTime: 5 * 60 * 1000,
