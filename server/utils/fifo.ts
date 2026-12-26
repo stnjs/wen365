@@ -145,7 +145,7 @@ interface TakenPart {
   datedOnArrival: boolean;
 }
 
-/** The units at positions [from, from + amount) of what the bridges took together, oldest first. */
+/** The units at positions [from, from + amount) of what the bridges took together, newest last. */
 function unitsAt(taken: TakenPart[], from: bigint, amount: bigint, decimals: number): SentLots {
   const sent: SentLots = { lots: [], datedOnArrival: 0n, decimals };
   let start = 0n;
@@ -267,8 +267,9 @@ function sameInstantSteps(
  * before that instant's bridges take, holds any Lot besides those of one carry
  * that landed at that instant (its own Lots, or a second carry's), the units
  * the bridges take from Lots carried in then are dated on arrival wherever
- * they land. When the pool holds only one carry's Lots, the bridges can only
- * have spent that carry, and its dates travel onward.
+ * they land, and count as the newest units of their take. When the pool holds
+ * only one carry's Lots, the bridges can only have spent that carry, and its
+ * dates travel onward.
  */
 export function replayLots(
   transfers: Transfer[],
@@ -351,10 +352,13 @@ export function replayLots(
         // taken comes from the i-th Lot of the pool before the take.
         const fromCarry = holdsOther ? pool.map(lot => carriedNow.lots.has(lot)) : [];
         const total = bridges.reduce((sum, bridge) => sum + bridge.amount, 0n);
-        const taken = takeOldest(pool, total).map((lot, i) => ({
-          lot,
-          datedOnArrival: fromCarry[i] ?? false,
-        }));
+        // Units dated on arrival count as the newest, as in carriedLots: a
+        // carry older than the pool's own Lots may have landed after the
+        // bridges left, when they took newer Lots instead. The sort is stable,
+        // so the rest stay oldest first.
+        const taken = takeOldest(pool, total)
+          .map((lot, i) => ({ lot, datedOnArrival: fromCarry[i] ?? false }))
+          .sort((a, b) => Number(a.datedOnArrival) - Number(b.datedOnArrival));
         for (const bridge of bridges) {
           sentLots.set(
             bridge.id,

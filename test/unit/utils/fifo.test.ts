@@ -444,6 +444,31 @@ describe("replayLots across Networks", () => {
     },
   );
 
+  // Bug: the carry's January units sat first in the bridges' take, so each
+  // bridge's newest share skipped them and both carried February, although
+  // leaving before the carry landed the second bridge would take March.
+  it.each([optimismIdFirst, arbitrumIdFirst])(
+    "dates on arrival what same-second bridges take while a carry older than the Network's Lots lands when %s id sorts first",
+    (_first, toOptimism, toArbitrum) => {
+      const at = "2024-09-01T12:00:00Z";
+      const lots = replayLots([
+        arrive(ETH, "2024-01-01T00:00:00Z"),
+        arrive(ETH, "2024-02-01T00:00:00Z", onBase),
+        arrive(ETH, "2024-03-01T00:00:00Z", onBase),
+        arrive(ETH, "2024-04-01T00:00:00Z", onBase),
+        send(ETH, "2024-09-01T11:59:00Z"),
+        bridged(ETH, at),
+        send(ETH, at, { ...onBase, id: toOptimism }),
+        send(ETH, at, { ...onBase, id: toArbitrum }),
+        arrive(ETH, "2024-09-01T12:05:00Z", { network: "opt-mainnet" }),
+        arrive(ETH, "2024-09-01T12:06:00Z", { network: "arb-mainnet" }),
+      ]);
+
+      expect(summary(lots.get(OPT_POOL))).toEqual([["2024-09-01T12:05:00Z", ETH, "transfer"]]);
+      expect(summary(lots.get(ARB_POOL))).toEqual([["2024-09-01T12:06:00Z", ETH, "transfer"]]);
+    },
+  );
+
   // Bug: each sent Lot was rescaled on its own, so the fractions of a unit
   // they left behind became a new Lot dated on arrival.
   it("carries every unit when the arrival has fewer decimals than the send", () => {
