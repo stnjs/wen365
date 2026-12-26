@@ -126,8 +126,18 @@ function insertByDate(pool: Lot[], lot: Lot): void {
     pool.push(lot);
     return;
   }
-  const index = pool.findIndex(l => Date.parse(l.acquiredAt) > at);
-  pool.splice(index, 0, lot);
+  // A binary search, not a scan: bridges leaving one pool in one second each
+  // carry the newest Lots of their shared take, so one arrival pool can receive
+  // thousands of older Lots, and a scan per Lot grows with their square.
+  let low = 0;
+  let high = pool.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    const lotAt = pool[mid];
+    if (lotAt && Date.parse(lotAt.acquiredAt) > at) high = mid;
+    else low = mid + 1;
+  }
+  pool.splice(low, 0, lot);
 }
 
 /** What a bridge's send took, in the send's raw units. */

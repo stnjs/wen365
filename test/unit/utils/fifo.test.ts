@@ -175,6 +175,22 @@ describe("replayLots across Networks", () => {
     expect(summary(lots.get(BASE_POOL))).toEqual([["2024-05-01T00:00:00Z", ETH, "transfer"]]);
   });
 
+  it("sends a carried Lot dated between the Lots already there in date order", () => {
+    const lots = replayLots([
+      arrive(ETH, "2024-01-01T00:00:00Z", onBase),
+      arrive(ETH, "2024-03-01T00:00:00Z"),
+      arrive(ETH, "2024-05-01T00:00:00Z", onBase),
+      send(ETH, sent),
+      bridged(ETH, "2024-06-01T12:10:00Z"),
+      send((3n * ETH) / 2n, "2024-07-01T00:00:00Z", onBase),
+    ]);
+
+    expect(summary(lots.get(BASE_POOL))).toEqual([
+      ["2024-03-01T00:00:00Z", ETH / 2n, "bridge"],
+      ["2024-05-01T00:00:00Z", ETH, "transfer"],
+    ]);
+  });
+
   // Bug: a send in the same block as a carried arrival spent the newer Lot
   // first and left the carried Lot's older date behind.
   it("lets a send in the same block as a carried arrival spend the carried, older Lot", () => {
