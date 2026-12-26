@@ -181,6 +181,53 @@ describe("useLots", () => {
     expect(page.api().data.value).toEqual(lots);
   });
 
+  // Intent: a bug fix. Leaving the dashboard and coming back while the read
+  // from before sign-in is under way joins that read, and its refusal still
+  // earns the one more read.
+  it("reads again when a view opened after every view closed joins the read refused after sign-in", async () => {
+    const lots: LotsDto = { tokens: [] };
+    let answerFirstRead!: (response: Response) => void;
+    network
+      .mockImplementationOnce(() => new Promise(resolve => (answerFirstRead = resolve)))
+      .mockImplementationOnce(async () => answer(200, lots));
+    const queryClient = makeClient();
+
+    const card = await mountConsumer(queryClient, ADDRESS);
+    await flushPromises();
+    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    await flushPromises();
+    card.wrapper.unmount();
+    const page = await mountConsumer(queryClient, ADDRESS);
+    answerFirstRead(refused(401));
+    await flushPromises();
+
+    expect(network).toHaveBeenCalledTimes(2);
+    expect(page.api().data.value).toEqual(lots);
+  });
+
+  // Intent: a bug fix. A read from before sign-in refused while neither the
+  // card nor the page is open spends its one more read: a view opened later
+  // reads once, and its refusal is the server's answer to the Session.
+  it("reads once in a view opened after the read from before sign-in was refused unwatched", async () => {
+    let answerFirstRead!: (response: Response) => void;
+    network
+      .mockImplementationOnce(() => new Promise(resolve => (answerFirstRead = resolve)))
+      .mockImplementation(async () => refused(401));
+    const queryClient = makeClient();
+
+    const card = await mountConsumer(queryClient, ADDRESS);
+    await flushPromises();
+    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    await flushPromises();
+    card.wrapper.unmount();
+    answerFirstRead(refused(401));
+    await flushPromises();
+    await mountConsumer(queryClient, ADDRESS);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(network).toHaveBeenCalledTimes(2);
+  });
+
   it("reads once more after sign-in when the server keeps refusing", async () => {
     let answerFirstRead!: (response: Response) => void;
     network
