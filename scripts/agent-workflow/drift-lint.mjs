@@ -4,7 +4,7 @@ import { join, posix } from "node:path";
 import process from "node:process";
 import { readFlag, runCli } from "./lib/cli.mjs";
 import { DRIFT_PATH, lintDrift } from "./lib/drift.mjs";
-import { git, repoRoot, resolveBase } from "./lib/git.mjs";
+import { readBranch } from "./lib/git.mjs";
 import { listMarkdown } from "./lib/markdown.mjs";
 import { addedOnBranch } from "./plan.mjs";
 
@@ -13,8 +13,7 @@ import { addedOnBranch } from "./plan.mjs";
  * @returns {number} exit code
  */
 function main(args) {
-  const root = repoRoot(process.cwd());
-  const mergeBase = git(["merge-base", resolveBase(root, readFlag(args, "base")), "HEAD"], root);
+  const { root, mergeBase } = readBranch(process.cwd(), readFlag(args, "base"));
   const drifts = addedOnBranch(root, mergeBase).filter(path => DRIFT_PATH.test(path));
   const [path, ...others] = drifts;
   if (path === undefined) {

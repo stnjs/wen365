@@ -7,12 +7,14 @@ import { execFileSync } from "node:child_process";
  *
  * @param {string[]} args
  * @param {string} cwd
+ * @param {string} [input] written to git's stdin
  */
-export function git(args, cwd) {
+export function git(args, cwd, input) {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
+    input,
+    stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
   }).trimEnd();
 }
 
@@ -30,17 +32,44 @@ export function lines(output) {
  */
 export function resolveBase(cwd, preferred) {
   const candidates = preferred ? [preferred] : ["origin/main", "main"];
-  for (const ref of candidates) {
-    try {
-      git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd);
-      return ref;
-    } catch {
-      // try the next candidate
-    }
-  }
+  // One launch checks every candidate: cat-file answers each input line with
+  // its object name, or with "<input> missing" when it does not resolve. A
+  // line break would split a candidate into two input lines, and no ref name
+  // can hold one, so such a candidate counts as not found.
+  const answers = candidates.some(ref => /[\r\n]/.test(ref))
+    ? []
+    : lines(
+        git(
+          ["cat-file", "--batch-check=%(objectname)"],
+          cwd,
+          candidates.map(ref => `${ref}^{commit}\n`).join(""),
+        ),
+      );
+  const found = candidates.find((_, index) => /^[0-9a-f]+$/.test(answers[index] ?? ""));
+  if (found !== undefined) return found;
   throw new Error(
     `Base ref not found (tried ${candidates.join(", ")}). Run \`git fetch origin\` or pass --base <ref>.`,
   );
+}
+
+/**
+ * @typedef {{ root: string, baseRef: string, mergeBase: string }} Branch
+ */
+
+/**
+ * Where the branch checked out in `cwd` stands: the repo root, the base ref
+ * (see {@link resolveBase}) and the commit where the branch left it. Resolve it
+ * once and pass it on, so a script that runs several reads launches git fewer
+ * times.
+ *
+ * @param {string} cwd
+ * @param {string} [base]
+ * @returns {Branch}
+ */
+export function readBranch(cwd, base) {
+  const root = repoRoot(cwd);
+  const baseRef = resolveBase(root, base);
+  return { root, baseRef, mergeBase: git(["merge-base", baseRef, "HEAD"], root) };
 }
 
 /**

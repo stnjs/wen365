@@ -2,12 +2,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
-import { findGateChanges } from "./gate-changes.mjs";
+import { gateChangesOf } from "./gate-changes.mjs";
 import { readFlag, runCli } from "./lib/cli.mjs";
 import { amendedCriteria, parseContract } from "./lib/contract.mjs";
-import { repoRoot } from "./lib/git.mjs";
+import { readBranch } from "./lib/git.mjs";
 import { CRITERION_STATUSES, parseSelfCheck } from "./lib/self-check.mjs";
-import { findPlan } from "./plan.mjs";
+import { planOf } from "./plan.mjs";
 
 /** @typedef {import("./gate-changes.mjs").GateChange} GateChange */
 
@@ -80,9 +80,9 @@ export function lintSelfCheck({ selfCheck, contract, gateChanges }) {
  * @returns {number} exit code
  */
 function main(args) {
-  const base = readFlag(args, "base");
-  const plan = findPlan({ base });
-  const root = repoRoot(process.cwd());
+  const branch = readBranch(process.cwd(), readFlag(args, "base"));
+  const plan = planOf(branch);
+  const { root } = branch;
   const relative = `${plan.folder}/self-check.md`;
   if (!existsSync(join(root, relative))) {
     process.stderr.write(`${relative} does not exist. Run /wen-self-check.\n`);
@@ -91,7 +91,7 @@ function main(args) {
   const { problems, warnings } = lintSelfCheck({
     selfCheck: readFileSync(join(root, relative), "utf8"),
     contract: readFileSync(join(root, plan.contractPath), "utf8"),
-    gateChanges: findGateChanges({ base }),
+    gateChanges: gateChangesOf(branch),
   });
   const warningLines = warnings.map(warning => `warning: ${warning}\n`).join("");
   if (problems.length > 0) {

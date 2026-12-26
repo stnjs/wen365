@@ -53,6 +53,12 @@ describe("buildReviewContext", () => {
     });
   });
 
+  it("compares against origin/main when the clone has it", () => {
+    repo.git("update-ref", "refs/remotes/origin/main", "main");
+
+    expect(buildReviewContext({ cwd: repo.dir }).base).toBe("origin/main");
+  });
+
   it("returns empty lists for a branch without commits", () => {
     expect(buildReviewContext({ cwd: repo.dir })).toMatchObject({ commits: [], changedFiles: [] });
   });
@@ -111,6 +117,7 @@ describe("buildReviewContext", () => {
   it("points at the self-check once the plan folder has one", () => {
     repo.write(`${FOLDER}/contract.md`, makeContract());
     repo.write(`${FOLDER}/self-check.md`, makeSelfCheck());
+    repo.commit("docs(plan): Multiple Wallets per Session");
 
     expect(buildReviewContext({ cwd: repo.dir }).selfCheck).toBe(`${FOLDER}/self-check.md`);
   });
