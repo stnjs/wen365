@@ -1,5 +1,5 @@
 ---
-reviewed:
+reviewed: 3867a90
 ---
 
 ## Criteria
@@ -30,3 +30,6 @@ None.
 - `copied-logic`: 1 found and fixed (the pool-at-instant key was a local of `sameInstantSteps`; the bridges' grouping needed the same key, so it moved to module level and both use it).
 
 ## Review fixes
+
+- [Standards] `server/utils/fifo.ts:308` the first bridge of an instant takes for all of that pool's bridges, which relies on `sameInstantSteps` and the kind rank keeping them together with nothing entering or leaving the pool between them, and no comment said so → `unstated-invariant`
+- [Standards] `test/unit/utils/fifo.test.ts:344` the first same-second bridge test spelled out Base's options inline although the shared `onBase` was added for these tests → `copied-logic`
