@@ -256,13 +256,19 @@ function sameInstantSteps(
  * set-aside units rejoin the pool at the end, where squaring with the balance
  * removes them.
  *
+ * Bridges leaving one pool at one instant come in no order either, and the
+ * one replayed first would take the oldest units. So they take together: the
+ * pool loses the oldest units of their total, and each bridge carries the
+ * units it would have taken leaving last, the newest of that take, as much as
+ * it sent. Their gas is set aside before they take.
+ *
  * A bridge's send in the instant a carry lands in its pool may truly have left
- * before the carry arrived. So when the pool, once that send's gas is set
- * aside, holds any Lot besides those of one carry that landed at that instant
- * (its own Lots, or a second carry's), the units the send takes from Lots
- * carried in then are dated on arrival wherever it lands. When the pool holds
- * only one carry's Lots, the send can only have spent that carry, and its dates
- * travel onward.
+ * before the carry arrived. So when the pool, once the gas is set aside and
+ * before that instant's bridges take, holds any Lot besides those of one carry
+ * that landed at that instant (its own Lots, or a second carry's), the units
+ * the bridges take from Lots carried in then are dated on arrival wherever
+ * they land. When the pool holds only one carry's Lots, the bridges can only
+ * have spent that carry, and its dates travel onward.
  */
 export function replayLots(
   transfers: Transfer[],
