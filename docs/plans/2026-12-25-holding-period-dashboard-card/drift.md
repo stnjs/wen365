@@ -7,9 +7,9 @@ path: full
 
 | AC   | Result    | Pattern |
 | ---- | --------- | ------- |
-| AC-1 | delivered |         |
-| AC-2 | delivered |         |
-| AC-3 | delivered |         |
+| AC-1 | amended   |         |
+| AC-2 | amended   |         |
+| AC-3 | amended   |         |
 | AC-4 | delivered |         |
 | AC-5 | delivered |         |
 | AC-6 | delivered |         |
@@ -21,7 +21,8 @@ path: full
 - `useLots.ts` reads again after a 401 or 403 once the Session changes, with a test → `unrequested-scope`
 - The table opens the first Token's row by default and keeps it open when the rows reorder → `unrequested-scope`
 - A "Sorted by next long-term date" caption above the table → `unrequested-scope`
-- Entry animations on the bar, rows and timeline marks, and a fade at the card list's scroll edges → `unrequested-scope`
+- Entry animations on the bar, rows and timeline marks → `unrequested-scope`
+- The card's Next up rows show the Token's logo in the avatar when its metadata has one, as the page's table does, and the symbol otherwise → `unrequested-scope`
 - The landing preview shows a "FIFO per Token" label where the "Coming soon" badge was → `unrequested-scope`
 - The views roll over at midnight through a minute clock, since no criterion names a page left open past a day → `contract-misses-edge-case`
 - Timeline labels move to a second row or flip near the axis end so neighbouring months never overlap → `contract-misses-edge-case`

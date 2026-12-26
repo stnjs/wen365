@@ -2,7 +2,7 @@
 title: Holding-period tracker card and page on the dashboard
 type: feat
 status: approved
-approved: 2026-12-25
+approved: 2026-12-26
 issue:
 ---
 
@@ -41,3 +41,8 @@ A person connected with their Wallet, or exploring the demo, sees on the dashboa
 ## Amendments
 
 <!-- After approval only. Each: `- YYYY-MM-DD — AC-n: what changed — why`. Bump `approved:` in the same commit, only on the human's explicit approval. Never edit anything above this section after approval. -->
+
+- 2026-12-26 — AC-1: "Next up" shows the three soonest of the Lots with a Long-term date still ahead, with "3 of N lots" counting them all; each row has two lines, the amount and Token symbol over today's value and Network beside the Token's avatar, and days left over the Long-term date, which now shows at every width. The card keeps its maximum height, and rows that do not fit still scroll inside it. Verify: test — component tests with `Date` fixed for the three soonest of four upcoming Lots with "3 of 4 lots" and a row's amount, value, Network, date and days left; screenshot — the dashboard in demo mode at 1440 px and 390 px — the human's redesign of the card on review of the pull request.
+- 2026-12-26 — AC-1: the bar's sums and each row's value show two decimal places through the app's shared `formatCurrency`, as the rest of the app formats dollars. Verify: test — the card's sums show cents, `$30.50` and `$1,000.00` included — the human's direction on review of the pull request.
+- 2026-12-26 — AC-2: the table's values, on each Token row and each Lot line, show two decimal places through `formatCurrency` — the same direction.
+- 2026-12-26 — AC-3: the timeline marks' values show two decimal places through `formatCurrency` — the same direction.
