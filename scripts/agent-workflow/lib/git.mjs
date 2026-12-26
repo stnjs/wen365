@@ -33,14 +33,18 @@ export function lines(output) {
 export function resolveBase(cwd, preferred) {
   const candidates = preferred ? [preferred] : ["origin/main", "main"];
   // One launch checks every candidate: cat-file answers each input line with
-  // its object name, or with "<input> missing" when it does not resolve.
-  const answers = lines(
-    git(
-      ["cat-file", "--batch-check=%(objectname)"],
-      cwd,
-      candidates.map(ref => `${ref}^{commit}\n`).join(""),
-    ),
-  );
+  // its object name, or with "<input> missing" when it does not resolve. A
+  // line break would split a candidate into two input lines, and no ref name
+  // can hold one, so such a candidate counts as not found.
+  const answers = candidates.some(ref => /[\r\n]/.test(ref))
+    ? []
+    : lines(
+        git(
+          ["cat-file", "--batch-check=%(objectname)"],
+          cwd,
+          candidates.map(ref => `${ref}^{commit}\n`).join(""),
+        ),
+      );
   const found = candidates.find((_, index) => /^[0-9a-f]+$/.test(answers[index] ?? ""));
   if (found !== undefined) return found;
   throw new Error(
