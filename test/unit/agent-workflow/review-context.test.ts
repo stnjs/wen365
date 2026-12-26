@@ -53,6 +53,12 @@ describe("buildReviewContext", () => {
     });
   });
 
+  it("compares against origin/main when the clone has it", () => {
+    repo.git("update-ref", "refs/remotes/origin/main", "main");
+
+    expect(buildReviewContext({ cwd: repo.dir }).base).toBe("origin/main");
+  });
+
   it("returns empty lists for a branch without commits", () => {
     expect(buildReviewContext({ cwd: repo.dir })).toMatchObject({ commits: [], changedFiles: [] });
   });
