@@ -71,6 +71,7 @@ path: full
 - The timeline's year label used dimmed text, too faint to read in light mode → `plan-detail-missed`
 - The timeline still reserved a whole-dollar label's width once values showed cents → `inaccurate-comment`
 - The card's Next up rows muted the dollar value together with the Network, unlike the design → `plan-detail-missed`
+- Cents cut a Token row's Network short with an ellipsis on a phone, found only in the browser → `contract-misses-edge-case`
 
 ## Friction
 
