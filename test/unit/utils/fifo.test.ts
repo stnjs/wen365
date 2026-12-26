@@ -9,6 +9,7 @@ const ETH = 10n ** 18n;
 const ETH_POOL = poolKey("eth-mainnet", null);
 const BASE_POOL = poolKey("base-mainnet", null);
 const OPT_POOL = poolKey("opt-mainnet", null);
+const ARB_POOL = poolKey("arb-mainnet", null);
 
 let seq = 0;
 function transfer(
@@ -323,6 +324,36 @@ describe("replayLots across Networks", () => {
 
     expect(summary(lots.get(OPT_POOL))).toEqual([["2024-09-01T12:05:00Z", ETH, "transfer"]]);
   });
+
+  // Bug: two bridges leaving Base in the second a carry landed ran in
+  // transfer-id order, so the one listed first took the January Lot although
+  // the other may have left first (ADR-0007: dates err late).
+  it.each([
+    ["Optimism's", "bridge-a", "bridge-b"],
+    ["Arbitrum's", "bridge-b", "bridge-a"],
+  ])(
+    "dates same-second bridges leaving a carry's Network as if each left last when %s id sorts first",
+    (_first, toOptimism, toArbitrum) => {
+      const at = "2024-09-01T12:00:00Z";
+      const lots = replayLots([
+        arrive(2n * ETH, "2024-01-01T00:00:00Z", { network: "base-mainnet" }),
+        arrive(2n * ETH, "2024-03-01T00:00:00Z"),
+        send(2n * ETH, "2024-09-01T11:59:00Z"),
+        bridged(2n * ETH, at),
+        send(ETH, at, { network: "base-mainnet", id: toOptimism }),
+        send(2n * ETH, at, { network: "base-mainnet", id: toArbitrum }),
+        arrive(ETH, "2024-09-01T12:05:00Z", { network: "opt-mainnet" }),
+        arrive(2n * ETH, "2024-09-01T12:06:00Z", { network: "arb-mainnet" }),
+      ]);
+
+      expect(summary(lots.get(OPT_POOL))).toEqual([["2024-09-01T12:05:00Z", ETH, "transfer"]]);
+      expect(summary(lots.get(ARB_POOL))).toEqual([
+        ["2024-01-01T00:00:00Z", ETH, "bridge"],
+        ["2024-09-01T12:06:00Z", ETH, "transfer"],
+      ]);
+      expect(summary(lots.get(BASE_POOL))).toEqual([["2024-03-01T00:00:00Z", ETH, "bridge"]]);
+    },
+  );
 
   // Bug: each sent Lot was rescaled on its own, so the fractions of a unit
   // they left behind became a new Lot dated on arrival.
