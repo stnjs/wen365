@@ -1,7 +1,7 @@
 // @ts-check
 import process from "node:process";
 import { printJson, readFlag, runCli } from "./lib/cli.mjs";
-import { git, nulFields, repoRoot, resolveBase } from "./lib/git.mjs";
+import { git, nulFields, readBranch } from "./lib/git.mjs";
 
 /**
  * @typedef {{ file: string, line: number | null, kind: string, text: string }} GateChange
@@ -48,8 +48,16 @@ const STATUS_WORDS = {
  * @returns {GateChange[]}
  */
 export function findGateChanges({ cwd = process.cwd(), base } = {}) {
-  const root = repoRoot(cwd);
-  const mergeBase = git(["merge-base", resolveBase(root, base), "HEAD"], root);
+  return gateChangesOf(readBranch(cwd, base));
+}
+
+/**
+ * {@link findGateChanges} for a branch already read with `readBranch`.
+ *
+ * @param {import("./lib/git.mjs").Branch} branch
+ * @returns {GateChange[]}
+ */
+export function gateChangesOf({ root, mergeBase }) {
   const range = `${mergeBase}..HEAD`;
   const diff = git(
     [

@@ -96,6 +96,11 @@ describe("findPlan", () => {
     expect(() => findPlan({ cwd: repo.dir, base: "origin/nope" })).toThrow(/Base ref not found/);
   });
 
+  // Bug: the base check reads one ref per line, so "main\nnope" passed on its first line.
+  it("fails clearly when an explicit base ref holds a line break", () => {
+    expect(() => findPlan({ cwd: repo.dir, base: "main\nnope" })).toThrow(/Base ref not found/);
+  });
+
   it("finds a contract marked intent-to-add", () => {
     repo.write(CONTRACT, makeContract());
     repo.git("add", "--intent-to-add", CONTRACT);

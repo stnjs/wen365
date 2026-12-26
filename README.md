@@ -95,7 +95,7 @@ test/
 1. Client requests a one-time nonce from `/api/auth/nonce`.
 2. User signs an EIP-4361 message with their wallet via Reown AppKit.
 3. Server verifies the signature against a public RPC.
-4. An encrypted session cookie is issued, bound to the Wallet Address and chain.
+4. An encrypted session cookie is issued, bound to the Wallet Address and chain. The server accepts it for seven days from the sign-in, then answers 401 until the Wallet signs in again.
 5. Protected routes check that the path Address matches the Session Address — otherwise 403.
 
 ### Data pipeline

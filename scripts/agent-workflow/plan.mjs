@@ -4,7 +4,7 @@ import { join, posix } from "node:path";
 import process from "node:process";
 import { printJson, readFlag, runCli } from "./lib/cli.mjs";
 import { parseContract } from "./lib/contract.mjs";
-import { git, nulFields, repoRoot, resolveBase } from "./lib/git.mjs";
+import { git, nulFields, readBranch } from "./lib/git.mjs";
 
 /** Thrown when the branch has no contract; callers that allow that case catch this type. */
 export class NoContractError extends Error {}
@@ -34,10 +34,16 @@ const CONTRACT_PATH = /^docs\/plans\/(?!_template\/)[^/]+\/contract\.md$/;
  * @returns {Plan}
  */
 export function findPlan({ cwd = process.cwd(), base } = {}) {
-  const root = repoRoot(cwd);
-  const baseRef = resolveBase(root, base);
-  const mergeBase = git(["merge-base", baseRef, "HEAD"], root);
+  return planOf(readBranch(cwd, base));
+}
 
+/**
+ * {@link findPlan} for a branch already read with `readBranch`.
+ *
+ * @param {import("./lib/git.mjs").Branch} branch
+ * @returns {Plan}
+ */
+export function planOf({ root, baseRef, mergeBase }) {
   const committed = committedAdditions(root, mergeBase);
   const paths = [...new Set([...committed, ...addedInWorkingTree(root)])].filter(path =>
     CONTRACT_PATH.test(path),
