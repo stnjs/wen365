@@ -34,6 +34,11 @@ const items = [
       icon: "i-lucide-house",
       to: "/dashboard",
     },
+    {
+      label: "Holding period",
+      icon: "i-lucide-hourglass",
+      to: "/holding-period",
+    },
   ],
   [
     {
