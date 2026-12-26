@@ -23,6 +23,8 @@ path: full
 
 ## Corrections
 
+- @coderabbitai[bot] `server/utils/fifo.ts:129` same-second bridges each carry the newest Lots of their shared take, so an arrival pool received many older Lots and `insertByDate` placed each by a linear scan; 1,000 small Lots and 10 bridges took about 3 seconds, now a binary search → `quadratic-scan`
+
 ## Self-caught
 
 - the `TakenPart` comment said "oldest first" of one piece; it belongs on `unitsAt`, which returns the pieces in that order → `inaccurate-comment`
