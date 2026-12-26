@@ -58,7 +58,7 @@ export default defineNuxtConfig({
       password: "",
       // h3 refuses a Session cookie whose Session began longer ago than this, in
       // seconds, and sets its expiry. Without it a sealed cookie works until the
-      // password changes. startUserSession begins a new Session at each sign-in.
+      // password changes. startSession begins a new Session at each sign-in.
       maxAge: 7 * 24 * 60 * 60,
     },
 
