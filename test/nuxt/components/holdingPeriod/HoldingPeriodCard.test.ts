@@ -8,9 +8,10 @@ import { makeDatedLot } from "../../../factories/lots";
 // Intent: the dashboard card contract, AC-1 — the bar splits today's value into
 // long-term now (Long-term date today or earlier), within 90 days (1 to 90 days
 // left), later (more than 90) and no date (undated Lots and too-long Tokens at
-// their whole value); Next up lists every upcoming Lot soonest first, and says
-// every dated Lot is long-term when none counts down. Every dollar value shows
-// cents, as asked on review of the pull request.
+// their whole value), and says every dated Lot is long-term when none counts
+// down. Amended on review of the pull request: Next up shows the three soonest
+// upcoming Lots and counts them all ("3 of 8 lots"), each row with its amount,
+// today's value and Network; every dollar value shows cents.
 //
 // Instants sit at local noon, so each calendar date is the one written in any
 // time zone the runner uses. Today is 25 Dec 2026, and a Lot becomes long-term
@@ -36,6 +37,10 @@ const uiStubs = {
   },
   USkeleton: { template: '<div data-testid="skeleton" />' },
   UScrollArea: { template: "<div><slot /></div>" },
+  UUser: {
+    props: ["name", "description", "avatar"],
+    template: "<div><p>{{ name }}</p><p>{{ description }}</p></div>",
+  },
   UEmpty: {
     props: ["title", "description", "actions", "icon"],
     template: "<div><p>{{ title }}</p><p>{{ description }}</p></div>",
@@ -110,7 +115,7 @@ describe("HoldingPeriodCard", () => {
     expect(barItem(wrapper, "No date")?.text()).toContain("$50,004.00");
   });
 
-  it("lists every upcoming Lot soonest first", async () => {
+  it("lists the three soonest upcoming Lots and counts them all", async () => {
     const wrapper = await mountCard({
       tokens: [
         token("ETH", [makeDatedLot("2024-06-01", 3, 900), makeDatedLot("2026-09-01", 0.5, 1500)]),
@@ -125,8 +130,8 @@ describe("HoldingPeriodCard", () => {
       expect.stringContaining("7.0000 LINK"),
       expect.stringContaining("2.0000 LINK"),
       expect.stringContaining("320.0000 OP"),
-      expect.stringContaining("0.500000 ETH"),
     ]);
+    expect(wrapper.text()).toContain("3 of 4 lots");
   });
 
   it("describes each upcoming Lot in its row", async () => {
@@ -136,7 +141,8 @@ describe("HoldingPeriodCard", () => {
 
     const item = wrapper.find("[data-testid='holding-period-next-up'] li").text();
 
-    expect(item).toContain("Optimism");
+    expect(item).toContain("320.0000 OP");
+    expect(item).toContain("$750.00 · Optimism");
     expect(item).toContain("Mar 25, 2027");
     expect(item).toContain("90 days left");
   });

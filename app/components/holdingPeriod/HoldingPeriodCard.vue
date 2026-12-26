@@ -1,7 +1,6 @@
 <template>
   <!-- From lg, h-0 with min-h-full takes the row's height from Asset Allocation,
-       never from this card; narrower, the card stops at 420 px. Either way a
-       long Next up list scrolls inside while the header and bar stay. -->
+       never from this card; narrower, the card stops at 420 px. -->
   <UCard
     class="bg-default dark:bg-app-card border-muted flex flex-col max-h-105 lg:max-h-none lg:h-0 lg:min-h-full"
     :ui="{ body: 'flex-1 min-h-0 flex flex-col gap-4 sm:py-5' }"
@@ -50,34 +49,44 @@
       <HoldingPeriodBar :sums="sums" />
 
       <section class="flex-1 min-h-0 flex flex-col" aria-labelledby="holding-period-next-up">
-        <h3 id="holding-period-next-up" class="text-sm font-medium text-highlighted mb-1.5">
-          Next up
-        </h3>
-        <!-- The shadow fades the list's edge while more rows sit beyond it. -->
-        <UScrollArea v-if="upcoming.length" shadow class="min-h-0 border-t border-default">
-          <ul data-testid="holding-period-next-up" class="divide-y divide-default">
+        <div class="flex items-baseline justify-between gap-4 mb-1.5">
+          <h3 id="holding-period-next-up" class="text-sm font-medium text-highlighted">Next up</h3>
+          <span v-if="upcoming.length" class="text-xs text-muted tabular-nums">
+            {{ nextUp.length }} of {{ upcoming.length }}
+            {{ upcoming.length === 1 ? "lot" : "lots" }}
+          </span>
+        </div>
+        <!-- Three rows fit the card at every width; should they not, they scroll
+             inside it, so the card keeps its height. The list clips its rows'
+             slide-in, so it never turns scrollable while they settle. No shadow:
+             UScrollArea checks for overflow only when the list scrolls. -->
+        <UScrollArea v-if="upcoming.length" class="min-h-0 border-t border-default">
+          <ul data-testid="holding-period-next-up" class="divide-y divide-default overflow-hidden">
             <li
-              v-for="(item, index) in upcoming"
+              v-for="(item, index) in nextUp"
               :key="item.key"
-              class="flex items-center justify-between gap-4 py-2 text-sm animate-[slide-in-from-bottom-and-fade_300ms_ease-out_both] motion-reduce:animate-none"
-              :class="ENTRY_DELAYS[Math.min(index, ENTRY_DELAYS.length - 1)]"
+              class="flex items-center justify-between gap-4 py-1 animate-[slide-in-from-bottom-and-fade_300ms_ease-out_both] motion-reduce:animate-none"
+              :class="ENTRY_DELAYS[index]"
             >
-              <span class="flex-1 min-w-0 truncate">
-                <span class="font-medium text-highlighted tabular-nums">
-                  {{ formatBalance(item.lot.amount) }} {{ tokenSymbol(item.token) }}
-                </span>
-                {{ " " }}
-                <span class="text-xs text-muted">{{ networkName(item.token.network) }}</span>
-              </span>
-              <span class="hidden sm:block text-muted tabular-nums">
-                {{ formatCalendarDate(item.countdown.longTermDate) }}
-              </span>
-              <span
-                class="sm:w-28 shrink-0 text-end font-medium tabular-nums"
-                :class="STATUS[item.status].text"
-              >
-                {{ formatDaysLeft(item.countdown.daysLeft) }}
-              </span>
+              <UUser
+                :name="`${formatBalance(item.lot.amount)} ${tokenSymbol(item.token)}`"
+                :description="`${formatCurrency(item.lot.value, USD_CENTS)} · ${networkName(item.token.network)}`"
+                :avatar="tokenAvatar(item.token)"
+                :ui="{
+                  root: 'min-w-0',
+                  wrapper: 'min-w-0',
+                  name: 'truncate tabular-nums',
+                  description: 'truncate tabular-nums',
+                }"
+              />
+              <div class="shrink-0 text-end tabular-nums">
+                <div class="text-sm font-medium" :class="STATUS[item.status].text">
+                  {{ formatDaysLeft(item.countdown.daysLeft) }}
+                </div>
+                <div class="text-xs text-muted">
+                  {{ formatCalendarDate(item.countdown.longTermDate) }}
+                </div>
+              </div>
             </li>
           </ul>
         </UScrollArea>
@@ -101,12 +110,15 @@ import HoldingPeriodBar from "~/components/holdingPeriod/HoldingPeriodBar.vue";
 import LotsState from "~/components/holdingPeriod/LotsState.vue";
 import {
   STATUS,
+  USD_CENTS,
   formatCalendarDate,
   formatDaysLeft,
   networkName,
+  tokenAvatar,
   tokenSymbol,
+  type UpcomingLot,
 } from "~/components/holdingPeriod/holdingPeriodView";
-import { formatBalance } from "~/utils/numberFormatters";
+import { formatBalance, formatCurrency } from "~/utils/numberFormatters";
 
 interface HoldingPeriodCardProps {
   address?: string | null;
@@ -120,14 +132,13 @@ const { data, error, isFetching, errorUpdatedAt, refetch, sums, upcoming } = use
   computed<boolean>(() => props.demo ?? false),
 );
 
-// Rows slide in one after another; past the sixth, which sits below the fold of
-// a full card, the rest share the last delay instead of trailing for seconds.
+const NEXT_UP_ROWS = 3;
+const nextUp = computed<UpcomingLot[]>(() => upcoming.value.slice(0, NEXT_UP_ROWS));
+
+// Rows slide in one after another, after the bar has started to fill.
 const ENTRY_DELAYS = [
   "[animation-delay:500ms]",
   "[animation-delay:580ms]",
   "[animation-delay:660ms]",
-  "[animation-delay:740ms]",
-  "[animation-delay:820ms]",
-  "[animation-delay:900ms]",
 ];
 </script>

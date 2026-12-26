@@ -32,12 +32,7 @@
               ? networkName(row.original.token.network)
               : `${formatCurrency(row.original.token.tokenValue, USD_CENTS)} · ${networkName(row.original.token.network)}`
           "
-          :avatar="{
-            src: row.original.token.tokenMetadata.logo ?? undefined,
-            alt: tokenSymbol(row.original.token),
-            text: tokenSymbol(row.original.token).slice(0, 4),
-            ui: { fallback: 'text-[9px]' },
-          }"
+          :avatar="tokenAvatar(row.original.token)"
           :ui="{ root: 'min-w-0', wrapper: 'min-w-0', name: 'truncate', description: 'truncate' }"
         />
       </template>
@@ -163,6 +158,7 @@ import {
   lotStatus,
   networkName,
   servedPercent,
+  tokenAvatar,
   tokenName,
   tokenSymbol,
   type TokenView,

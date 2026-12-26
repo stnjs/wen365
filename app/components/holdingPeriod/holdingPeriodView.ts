@@ -1,3 +1,4 @@
+import type { AvatarProps } from "@nuxt/ui";
 import {
   daysBetween,
   lotCountdown,
@@ -177,6 +178,16 @@ export function formatDaysLeft(days: number): string {
 // The app's shared `formatCurrency` drops trailing zeros by default ($5,858.1);
 // every dollar value on the card and page shows cents.
 export const USD_CENTS: Intl.NumberFormatOptions = { minimumFractionDigits: 2 };
+
+/** The Token's logo, or its symbol in a circle when the metadata has no logo. */
+export function tokenAvatar(token: TokenLotsDto): AvatarProps {
+  return {
+    src: token.tokenMetadata.logo ?? undefined,
+    alt: tokenSymbol(token),
+    text: tokenSymbol(token).slice(0, 4),
+    ui: { fallback: "text-[9px]" },
+  };
+}
 
 /** Upstream metadata may lack a symbol or a name. */
 export function tokenSymbol(token: TokenLotsDto): string {
