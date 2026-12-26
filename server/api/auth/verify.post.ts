@@ -2,6 +2,7 @@ import type { Address } from "viem";
 import { createPublicClient, http, getAddress } from "viem";
 import { internal, preconditionFailed, unauthorized, validation, toHttp } from "@server/errors";
 import { validateSiweMessage } from "@server/utils/authUtils";
+import { startSession } from "@server/utils/startSession";
 import { logError } from "@server/utils/logger";
 import { validateBody } from "@server/utils/validation";
 import { VerifyBodySchema } from "@server/types/auth";
@@ -71,12 +72,7 @@ export default defineEventHandler(async event => {
       });
     }
 
-    await setUserSession(event, {
-      user: {
-        address: normalizedAddress,
-        chainId: chainIdNumber,
-      },
-    });
+    await startSession(event, { address: normalizedAddress, chainId: chainIdNumber });
 
     // Fire-and-forget Wallet registration. Logged but never blocking.
     const { wallets } = reposFromEvent(event);
