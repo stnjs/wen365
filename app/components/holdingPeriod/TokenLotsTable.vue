@@ -30,7 +30,7 @@
           :description="
             isDesktop
               ? networkName(row.original.token.network)
-              : `${formatWholeUsd(row.original.token.tokenValue)} · ${networkName(row.original.token.network)}`
+              : `${formatCurrency(row.original.token.tokenValue, USD_CENTS)} · ${networkName(row.original.token.network)}`
           "
           :avatar="{
             src: row.original.token.tokenMetadata.logo ?? undefined,
@@ -45,7 +45,7 @@
       <template #value-cell="{ row }">
         <div class="tabular-nums">
           <div class="font-medium text-highlighted">
-            {{ formatWholeUsd(row.original.token.tokenValue) }}
+            {{ formatCurrency(row.original.token.tokenValue, USD_CENTS) }}
           </div>
           <div class="text-xs">
             {{ formatBalance(row.original.token.tokenBalance) }}
@@ -107,7 +107,9 @@
                   {{ tokenSymbol(row.original.token) }}
                 </span>
                 {{ " " }}
-                <span class="text-muted tabular-nums">{{ formatWholeUsd(lotView.lot.value) }}</span>
+                <span class="text-muted tabular-nums">{{
+                  formatCurrency(lotView.lot.value, USD_CENTS)
+                }}</span>
               </span>
               <span class="shrink-0 font-medium tabular-nums" :class="STATUS[lotView.status].text">
                 {{ countdownLabel(lotView.countdown) }}
@@ -155,9 +157,9 @@ import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import LotProgress from "~/components/holdingPeriod/LotProgress.vue";
 import {
   STATUS,
+  USD_CENTS,
   formatCalendarDate,
   formatDaysLeft,
-  formatWholeUsd,
   lotStatus,
   networkName,
   servedPercent,
@@ -166,7 +168,7 @@ import {
   type TokenView,
 } from "~/components/holdingPeriod/holdingPeriodView";
 import type { LotCountdown } from "#shared/utils/holdingPeriod";
-import { formatBalance } from "~/utils/numberFormatters";
+import { formatBalance, formatCurrency } from "~/utils/numberFormatters";
 
 interface TokenLotsTableProps {
   views: TokenView[];

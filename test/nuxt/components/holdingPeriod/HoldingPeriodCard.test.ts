@@ -9,7 +9,8 @@ import { makeDatedLot } from "../../../factories/lots";
 // long-term now (Long-term date today or earlier), within 90 days (1 to 90 days
 // left), later (more than 90) and no date (undated Lots and too-long Tokens at
 // their whole value); Next up lists every upcoming Lot soonest first, and says
-// every dated Lot is long-term when none counts down.
+// every dated Lot is long-term when none counts down. Every dollar value shows
+// cents, as asked on review of the pull request.
 //
 // Instants sit at local noon, so each calendar date is the one written in any
 // time zone the runner uses. Today is 25 Dec 2026, and a Lot becomes long-term
@@ -96,17 +97,17 @@ describe("HoldingPeriodCard", () => {
         token("ETH", [
           makeDatedLot("2025-12-24", 1, 1000),
           makeDatedLot("2026-03-24", 1, 200),
-          makeDatedLot("2026-03-25", 1, 30),
+          makeDatedLot("2026-03-25", 1, 30.5),
           { acquiredAt: null, origin: "unknown", amount: 1, value: 4 },
         ]),
         tooLongToken("ARB", 50_000),
       ],
     });
 
-    expect(barItem(wrapper, "Long-term now")?.text()).toContain("$1,000");
-    expect(barItem(wrapper, "Within 90 days")?.text()).toContain("$200");
-    expect(barItem(wrapper, "Later")?.text()).toContain("$30");
-    expect(barItem(wrapper, "No date")?.text()).toContain("$50,004");
+    expect(barItem(wrapper, "Long-term now")?.text()).toContain("$1,000.00");
+    expect(barItem(wrapper, "Within 90 days")?.text()).toContain("$200.00");
+    expect(barItem(wrapper, "Later")?.text()).toContain("$30.50");
+    expect(barItem(wrapper, "No date")?.text()).toContain("$50,004.00");
   });
 
   it("lists every upcoming Lot soonest first", async () => {
@@ -147,6 +148,6 @@ describe("HoldingPeriodCard", () => {
 
     expect(wrapper.find("[data-testid='holding-period-next-up']").exists()).toBe(false);
     expect(wrapper.text()).toContain("Every dated lot is long-term");
-    expect(barItem(wrapper, "Long-term now")?.text()).toContain("$900");
+    expect(barItem(wrapper, "Long-term now")?.text()).toContain("$900.00");
   });
 });

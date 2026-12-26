@@ -5,7 +5,6 @@ import {
   type LotCountdown,
 } from "#shared/utils/holdingPeriod";
 import { networkToNameMap } from "~/components/portfolio/AssetsTable/config";
-import { formatCurrency } from "~/utils/numberFormatters";
 
 /**
  * `longTerm`: the Long-term date is today or earlier; `soon`: it is 1 to
@@ -175,10 +174,9 @@ export function formatDaysLeft(days: number): string {
   return days === 1 ? "1 day left" : `${days} days left`;
 }
 
-/** Whole dollars, for sums that sit side by side. */
-export function formatWholeUsd(value: number): string {
-  return formatCurrency(value, { maximumFractionDigits: 0 });
-}
+// The app's shared `formatCurrency` drops trailing zeros by default ($5,858.1);
+// every dollar value on the card and page shows cents.
+export const USD_CENTS: Intl.NumberFormatOptions = { minimumFractionDigits: 2 };
 
 /** Upstream metadata may lack a symbol or a name. */
 export function tokenSymbol(token: TokenLotsDto): string {

@@ -32,7 +32,7 @@
       <template #description="{ item }">
         <div class="flex justify-between gap-3 text-default tabular-nums">
           <span>{{ formatBalance(item.mark.amount) }} {{ tokenSymbol(item.mark.token) }}</span>
-          <span>{{ formatWholeUsd(item.mark.value) }}</span>
+          <span>{{ formatCurrency(item.mark.value, USD_CENTS) }}</span>
         </div>
         <div class="text-xs text-muted">
           {{ networkName(item.mark.token.network) }}{{ lotCount(item.mark) }}
@@ -87,7 +87,7 @@
             <span :class="flipped && 'text-end'">
               <span class="block font-medium text-highlighted">{{ formatMarkDate(mark) }}</span>
               <span class="block text-xs text-muted tabular-nums">
-                {{ formatBalance(mark.amount) }} · {{ formatWholeUsd(mark.value)
+                {{ formatBalance(mark.amount) }} · {{ formatCurrency(mark.value, USD_CENTS)
                 }}{{ lotCount(mark) }}
               </span>
             </span>
@@ -104,7 +104,7 @@ import { breakpointsTailwind, useBreakpoints, useElementSize } from "@vueuse/cor
 import type { CalendarDate } from "#shared/utils/holdingPeriod";
 import {
   STATUS,
-  formatWholeUsd,
+  USD_CENTS,
   networkName,
   tokenSymbol,
   type UpcomingLot,
@@ -121,7 +121,7 @@ import {
   type PlacedMark,
   type TimelineMark,
 } from "~/components/holdingPeriod/timeline";
-import { formatBalance } from "~/utils/numberFormatters";
+import { formatBalance, formatCurrency } from "~/utils/numberFormatters";
 
 interface LotTimelineProps {
   /** Soonest first. */
