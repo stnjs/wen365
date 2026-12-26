@@ -7,7 +7,7 @@ The app is client-only (`ssr: false`, [ADR-0001](../docs/adr/0001-client-side-re
 ## Data and state
 
 - **Remote state goes through TanStack Query** ([ADR-0002](../docs/adr/0002-tanstack-query-for-remote-state.md)). Add a composable under `app/composables/queries/` that wraps `useQuery` / `useMutation` and owns the URL. No Pinia stores for data that lives in the query cache. See `usePortfolio.ts` for the shape.
-- **`$fetch` retries a GET once by itself** on a 408, 409, 425, 429, 500, 502, 503 or 504 answer and on a lost connection. A query with its own `retry` rule passes `retry: false`, as `useLots.ts` does, or each of its tries reads twice.
+- **`$fetch` retries a GET once by itself** on a 408, 409, 425, 429, 500, 502, 503 or 504 answer and on a lost connection. Every query's `queryFn` passes `retry: false`, as `usePortfolio.ts` and `useLots.ts` do, so the query's own `retry` rule (TanStack's three retries unless it sets one) is the only one; without it each try reads twice.
 - **Session** comes from `useUserSession` (`nuxt-auth-utils`), not a store.
 - **Networks** come from `#shared/config/networks` ([ADR-0006](../docs/adr/0006-shared-network-registry.md)). Never hand-write a list of Networks, a Network count, or Network icons — derive them from `NETWORKS`.
 - The client only sees DTOs from `shared/types/` ([ADR-0003](../docs/adr/0003-dto-contracts-at-client-server-boundary.md)).
