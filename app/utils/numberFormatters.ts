@@ -1,21 +1,17 @@
-/**
- * Formats a number as a currency string.
- *
- * @param value - The numeric value to format
- * @param options - Intl.NumberFormatOptions
- * @returns A formatted currency string
- */
-export const formatCurrency = (value: number, options: Intl.NumberFormatOptions = {}) => {
-  const defaultOptions: Intl.NumberFormatOptions = {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-    ...options,
-  };
+const USD = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  trailingZeroDisplay: "stripIfInteger",
+});
 
-  return new Intl.NumberFormat("en-US", defaultOptions).format(value);
-};
+/**
+ * Every dollar value in the app goes through this one function, so they all
+ * read alike: two decimals ($1.50, $5,858.10), dropped only when both round
+ * to zero ($1, not $1.00).
+ */
+export const formatCurrency = (value: number): string => USD.format(value);
 
 /**
  * Formats a number with consistent locale settings.

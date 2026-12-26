@@ -175,10 +175,6 @@ export function formatDaysLeft(days: number): string {
   return days === 1 ? "1 day left" : `${days} days left`;
 }
 
-// The app's shared `formatCurrency` drops trailing zeros by default ($5,858.1);
-// every dollar value on the card and page shows cents.
-export const USD_CENTS: Intl.NumberFormatOptions = { minimumFractionDigits: 2 };
-
 /** The Token's logo, or its symbol in a circle when the metadata has no logo. */
 export function tokenAvatar(token: TokenLotsDto): AvatarProps {
   return {

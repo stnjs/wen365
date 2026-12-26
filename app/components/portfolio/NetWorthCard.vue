@@ -7,7 +7,7 @@
         >
         <div class="text-4xl text-default font-semibold tracking-tight mt-1 mb-2">
           <span>{{ dollars }}</span
-          ><span class="text-2xl">.{{ cents }}</span>
+          ><span v-if="cents" class="text-2xl">.{{ cents }}</span>
         </div>
         <div class="flex items-center gap-2">
           <UBadge
@@ -41,17 +41,11 @@ interface NetWorthCardProps {
 
 const props = defineProps<NetWorthCardProps>();
 
-// Round to integer cents once, then split — sidesteps the floating-point
-// drift that makes `(100.05 % 1) * 100` evaluate to 4.999999…
-const totalCents = computed<number>(() => Math.round((props.totalValue || 0) * 100));
-const dollars = computed<string>(() =>
-  formatCurrency(Math.trunc(totalCents.value / 100), { maximumFractionDigits: 0 }),
-);
-const cents = computed<string>(() =>
-  Math.abs(totalCents.value % 100)
-    .toString()
-    .padStart(2, "0"),
-);
+// Split the shared format at its decimal point so the total follows the same
+// rule as every other dollar value: no cents part when they round to zero.
+const totalParts = computed<string[]>(() => formatCurrency(props.totalValue || 0).split("."));
+const dollars = computed<string>(() => totalParts.value[0] ?? "");
+const cents = computed<string | undefined>(() => totalParts.value[1]);
 
 const hasChange = computed<boolean>(
   () => props.valueChange24h != null && props.valueChangePercent24h != null,

@@ -32,7 +32,7 @@
       <template #description="{ item }">
         <div class="flex justify-between gap-3 text-default tabular-nums">
           <span>{{ formatBalance(item.mark.amount) }} {{ tokenSymbol(item.mark.token) }}</span>
-          <span>{{ formatCurrency(item.mark.value, USD_CENTS) }}</span>
+          <span>{{ formatCurrency(item.mark.value) }}</span>
         </div>
         <div class="text-xs text-muted">
           {{ networkName(item.mark.token.network) }}{{ lotCount(item.mark) }}
@@ -87,7 +87,7 @@
             <span :class="flipped && 'text-end'">
               <span class="block font-medium text-highlighted">{{ formatMarkDate(mark) }}</span>
               <span class="block text-xs text-muted tabular-nums">
-                {{ formatBalance(mark.amount) }} · {{ formatCurrency(mark.value, USD_CENTS)
+                {{ formatBalance(mark.amount) }} · {{ formatCurrency(mark.value)
                 }}{{ lotCount(mark) }}
               </span>
             </span>
@@ -104,7 +104,6 @@ import { breakpointsTailwind, useBreakpoints, useElementSize } from "@vueuse/cor
 import type { CalendarDate } from "#shared/utils/holdingPeriod";
 import {
   STATUS,
-  USD_CENTS,
   networkName,
   tokenSymbol,
   type UpcomingLot,
@@ -168,7 +167,7 @@ function lotCount(mark: TimelineMark): string {
   return mark.count > 1 ? ` · ${mark.count} lots` : "";
 }
 
-// A label as wide as "999.0000 · $99,999.00 · 12 lots", from the left edge of
+// A label as wide as "999.0000 · $99,999.99 · 12 lots", from the left edge of
 // its dot, in pixels as measured in Chrome: a neighbour placed one width later
 // in the same row keeps its dot clear of this label's text.
 const LABEL_PX = 208;
