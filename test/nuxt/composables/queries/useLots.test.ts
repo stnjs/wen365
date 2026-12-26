@@ -157,6 +157,30 @@ describe("useLots", () => {
     expect(api().data.value).toEqual(lots);
   });
 
+  // Intent: a bug fix. A view opened while a read from before sign-in is under
+  // way joins that read, and its refusal still earns the one more read.
+  it("reads again when the view that saw sign-in closes before the read is refused", async () => {
+    const lots: LotsDto = { tokens: [] };
+    let answerFirstRead!: (response: Response) => void;
+    network
+      .mockImplementationOnce(() => new Promise(resolve => (answerFirstRead = resolve)))
+      .mockImplementationOnce(async () => answer(200, lots));
+    const queryClient = makeClient();
+
+    const card = await mountConsumer(queryClient, ADDRESS);
+    await flushPromises();
+    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    await flushPromises();
+    // View all before the read answers: the page joins the read, the card closes.
+    const page = await mountConsumer(queryClient, ADDRESS);
+    card.wrapper.unmount();
+    answerFirstRead(refused(401));
+    await flushPromises();
+
+    expect(network).toHaveBeenCalledTimes(2);
+    expect(page.api().data.value).toEqual(lots);
+  });
+
   it("reads once more after sign-in when the server keeps refusing", async () => {
     let answerFirstRead!: (response: Response) => void;
     network

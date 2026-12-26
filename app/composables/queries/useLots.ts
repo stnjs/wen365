@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/vue-query";
+import { useQuery, useQueryClient, type Query } from "@tanstack/vue-query";
 import { buildDemoLots } from "~/utils/demoLots";
 
 // Each read replays the whole transfer history (about 11 Alchemy calls), so the
@@ -31,6 +31,11 @@ function retryOnce(failureCount: number, error: unknown): boolean {
   return failureCount < 1;
 }
 
+// Reads still under way when the Session changed. The mark sits on the query the
+// card and the page share, not in one view: a view opened during the read joins
+// it, and the view that saw the Session change may close before the refusal.
+const readsOutlivingSessionChange = new WeakSet<Query>();
+
 export const useLots = (
   address: MaybeRef<string | null | undefined>,
   options: { demo?: MaybeRef<boolean> } = {},
@@ -38,9 +43,11 @@ export const useLots = (
   const connectedAddress = computed<string>(() => unref(address) ?? "");
   const isDemo = computed<boolean>(() => unref(options.demo) ?? false);
   const { user } = useUserSession();
+  const queryKey = ["lots", isDemo, connectedAddress] as const;
+  const queryClient = useQueryClient();
 
   const query = useQuery<LotsDto>({
-    queryKey: ["lots", isDemo, connectedAddress],
+    queryKey,
     queryFn: () => {
       if (isDemo.value) return Promise.resolve(buildDemoLots());
       // A plain string URL: matching a template-literal URL against Nitro's typed
@@ -64,18 +71,19 @@ export const useLots = (
   // under way at that moment went out without it, so its refusal, when it
   // comes, earns the same one more read. One per Session change: a server that
   // keeps refusing gets no loop of reads.
-  let readOutlivedSessionChange = false;
+  const sharedQuery = () => queryClient.getQueryCache().find({ queryKey, exact: true });
   const refetchIfRefused = () => {
     const status = lotsErrorStatus(query.error.value);
     if (status === 401 || status === 403) void query.refetch();
   };
   watch(user, () => {
-    if (query.isFetching.value) readOutlivedSessionChange = true;
+    const shared = sharedQuery();
+    if (query.isFetching.value && shared) readsOutlivingSessionChange.add(shared);
     else refetchIfRefused();
   });
   watch(query.isFetching, fetching => {
-    if (fetching || !readOutlivedSessionChange) return;
-    readOutlivedSessionChange = false;
+    const shared = sharedQuery();
+    if (fetching || !shared || !readsOutlivingSessionChange.delete(shared)) return;
     refetchIfRefused();
   });
 
