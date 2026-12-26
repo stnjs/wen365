@@ -215,7 +215,13 @@ const columns: TableColumn<TokenView>[] = [
   { id: "token", header: "Token", meta: { class: { td: "max-w-0 w-full" } } },
   { id: "value", header: "Value", meta: alignEnd },
   { id: "date", header: "Long-term date", meta: alignEnd },
-  { id: "status", header: "Status", meta: alignEnd },
+  // On a phone the badge drops its start padding, leaving the Token cell's end
+  // padding as the gap, so a five-figure value with cents keeps its Network whole.
+  {
+    id: "status",
+    header: "Status",
+    meta: { class: { th: "text-end", td: "text-end ps-0 sm:ps-6" } },
+  },
   { id: "expand", header: "", meta: { class: { td: "w-10 ps-0! text-end" } } },
 ];
 </script>
