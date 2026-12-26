@@ -317,7 +317,7 @@ it("filters out tokens with zero value", () => {
 **Tier 4 — defer:**
 
 - Full-page tests for pure layout pages (`dashboard.vue`, `index.vue`).
-- Browser e2e (Playwright/Cypress through real wallet flow). Defer until features stabilize and a regression class consistently escapes Tiers 1–3.
+- Browser e2e (Playwright/Cypress through real wallet flow). Defer until features stabilize and a regression class consistently escapes Tiers 1–3. The one browser case today, `test/e2e/walletConnect.test.ts`, never walks the wallet flow: it builds the app for production and reads one global in Google Chrome, because a polyfill the bundler drops shows nowhere else.
 
 **Heuristic for adding tests after a feature:**
 
@@ -381,6 +381,7 @@ Before committing or merging any new or changed test, walk through these in orde
 
 - `test/unit/**/*.{test,spec}.ts` — node env, pure logic. Run via `pnpm test:unit`.
 - `test/nuxt/**/*.{test,spec}.ts` — Nuxt env (auto-imports, components, composables). Run via `pnpm test:nuxt`.
+- `test/e2e/**/*.{test,spec}.ts` — node env, in the unit project. `setup({ browser: true })` builds the app for production and opens it in the installed Google Chrome (`launch: { channel: "chrome" }`; playwright-core downloads no browser). A case aborts every request outside the test server, as `walletConnect.test.ts` does.
 - `test/factories/<domain>.ts` — domain-specific factories (when extracted; see §6).
 - `test/nuxt/api/**` — API route tests with `setup()` + `$fetch()` (Tier 3 area; should grow).
 

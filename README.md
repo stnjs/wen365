@@ -87,7 +87,8 @@ shared/                       Shared between client and server
 docs/adr/                     Architecture Decision Records
 test/
 ├── unit/                     Pure unit tests (Node env)
-└── nuxt/                     Component & composable tests (Nuxt env)
+├── nuxt/                     Component & composable tests (Nuxt env)
+└── e2e/                      Production-build checks in Google Chrome (Node env)
 ```
 
 ### Authentication flow
@@ -112,6 +113,7 @@ test/
 
 - Node.js 26 (the line in `.nvmrc`; `engines.node` accepts 22.22.3+, 24.15.0+ and 26+)
 - pnpm 10+ (`packageManager` pins 10.14.0)
+- Google Chrome — `pnpm test` drives it for the production-build check in `test/e2e/`
 - An EVM wallet (MetaMask, Rabby, …) — only needed if you want to test real wallet auth; the demo mode works without one.
 
 ### Setup
@@ -162,6 +164,8 @@ There are two Vitest projects, split by what they need:
 
 - **`test/unit/`** — pure functions, services, repos, mappers, error helpers. Runs in plain Node, mocks at the seam (Alchemy, Supabase). Fast.
 - **`test/nuxt/`** — composables and components that need Nuxt's auto-imports, `useState`, or component mounting. Runs in `@nuxt/test-utils` env.
+
+`test/e2e/` runs with the unit project: it builds the app for production and reads it in Google Chrome, for bugs only a production bundle shows, such as a polyfill the bundler drops.
 
 CI runs `pnpm lint && pnpm type-check && pnpm test run` on every PR and push to `main`. See [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
 
