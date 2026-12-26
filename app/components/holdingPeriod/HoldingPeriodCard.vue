@@ -79,7 +79,7 @@
                 }"
               >
                 <template #description>
-                  <span class="text-default">{{ formatCurrency(item.lot.value, USD_CENTS) }}</span>
+                  <span class="text-default">{{ formatCurrency(item.lot.value) }}</span>
                   · {{ networkName(item.token.network) }}
                 </template>
               </UUser>
@@ -114,7 +114,6 @@ import HoldingPeriodBar from "~/components/holdingPeriod/HoldingPeriodBar.vue";
 import LotsState from "~/components/holdingPeriod/LotsState.vue";
 import {
   STATUS,
-  USD_CENTS,
   formatCalendarDate,
   formatDaysLeft,
   networkName,

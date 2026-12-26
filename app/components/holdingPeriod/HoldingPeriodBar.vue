@@ -28,7 +28,6 @@ import type { ProgressGroupItem } from "@nuxt/ui";
 import {
   STATUS,
   STATUS_ORDER,
-  USD_CENTS,
   type StatusSums,
 } from "~/components/holdingPeriod/holdingPeriodView";
 import { formatCurrency } from "~/utils/numberFormatters";
@@ -49,7 +48,7 @@ const items = computed<ProgressGroupItem[]>(() =>
     slot: "item",
     // The group also gives each segment `label` as its accessible name.
     label: STATUS[key].label,
-    amount: formatCurrency(props.sums[key], USD_CENTS),
+    amount: formatCurrency(props.sums[key]),
     text: STATUS[key].text,
     color: STATUS[key].color,
     value: filled.value ? props.sums[key] : 0,

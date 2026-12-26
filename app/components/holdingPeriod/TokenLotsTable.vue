@@ -30,7 +30,7 @@
           :description="
             isDesktop
               ? networkName(row.original.token.network)
-              : `${formatCurrency(row.original.token.tokenValue, USD_CENTS)} · ${networkName(row.original.token.network)}`
+              : `${formatCurrency(row.original.token.tokenValue)} · ${networkName(row.original.token.network)}`
           "
           :avatar="tokenAvatar(row.original.token)"
           :ui="{ root: 'min-w-0', wrapper: 'min-w-0', name: 'truncate', description: 'truncate' }"
@@ -40,7 +40,7 @@
       <template #value-cell="{ row }">
         <div class="tabular-nums">
           <div class="font-medium text-highlighted">
-            {{ formatCurrency(row.original.token.tokenValue, USD_CENTS) }}
+            {{ formatCurrency(row.original.token.tokenValue) }}
           </div>
           <div class="text-xs">
             {{ formatBalance(row.original.token.tokenBalance) }}
@@ -102,9 +102,7 @@
                   {{ tokenSymbol(row.original.token) }}
                 </span>
                 {{ " " }}
-                <span class="text-muted tabular-nums">{{
-                  formatCurrency(lotView.lot.value, USD_CENTS)
-                }}</span>
+                <span class="text-muted tabular-nums">{{ formatCurrency(lotView.lot.value) }}</span>
               </span>
               <span class="shrink-0 font-medium tabular-nums" :class="STATUS[lotView.status].text">
                 {{ countdownLabel(lotView.countdown) }}
@@ -152,7 +150,6 @@ import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import LotProgress from "~/components/holdingPeriod/LotProgress.vue";
 import {
   STATUS,
-  USD_CENTS,
   formatCalendarDate,
   formatDaysLeft,
   lotStatus,

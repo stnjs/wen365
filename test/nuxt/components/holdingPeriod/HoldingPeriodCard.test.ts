@@ -110,10 +110,10 @@ describe("HoldingPeriodCard", () => {
       ],
     });
 
-    expect(barItem(wrapper, "Long-term now")?.text()).toContain("$1,000.00");
-    expect(barItem(wrapper, "Within 90 days")?.text()).toContain("$200.00");
-    expect(barItem(wrapper, "Later")?.text()).toContain("$30.50");
-    expect(barItem(wrapper, "No date")?.text()).toContain("$50,004.00");
+    expect(barItem(wrapper, "Long-term now")?.text()).toMatch(/\$1,000$/);
+    expect(barItem(wrapper, "Within 90 days")?.text()).toMatch(/\$200$/);
+    expect(barItem(wrapper, "Later")?.text()).toMatch(/\$30\.50$/);
+    expect(barItem(wrapper, "No date")?.text()).toMatch(/\$50,004$/);
   });
 
   it("lists the three soonest upcoming Lots and counts them all", async () => {
@@ -143,7 +143,7 @@ describe("HoldingPeriodCard", () => {
     const item = wrapper.find("[data-testid='holding-period-next-up'] li").text();
 
     expect(item).toContain("320.0000 OP");
-    expect(item).toContain("$750.00 · Optimism");
+    expect(item).toContain("$750 · Optimism");
     expect(item).toContain("Mar 25, 2027");
     expect(item).toContain("90 days left");
   });
@@ -155,6 +155,6 @@ describe("HoldingPeriodCard", () => {
 
     expect(wrapper.find("[data-testid='holding-period-next-up']").exists()).toBe(false);
     expect(wrapper.text()).toContain("Every dated lot is long-term");
-    expect(barItem(wrapper, "Long-term now")?.text()).toContain("$900.00");
+    expect(barItem(wrapper, "Long-term now")?.text()).toMatch(/\$900$/);
   });
 });

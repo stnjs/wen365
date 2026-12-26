@@ -32,7 +32,7 @@
       <template #description="{ item }">
         <div class="flex justify-between gap-3 text-default tabular-nums">
           <span>{{ formatBalance(item.mark.amount) }} {{ tokenSymbol(item.mark.token) }}</span>
-          <span>{{ formatCurrency(item.mark.value, USD_CENTS) }}</span>
+          <span>{{ formatCurrency(item.mark.value) }}</span>
         </div>
         <div class="text-xs text-muted">
           {{ networkName(item.mark.token.network) }}{{ lotCount(item.mark) }}
@@ -87,7 +87,7 @@
             <span :class="flipped && 'text-end'">
               <span class="block font-medium text-highlighted">{{ formatMarkDate(mark) }}</span>
               <span class="block text-xs text-muted tabular-nums">
-                {{ formatBalance(mark.amount) }} · {{ formatCurrency(mark.value, USD_CENTS)
+                {{ formatBalance(mark.amount) }} · {{ formatCurrency(mark.value)
                 }}{{ lotCount(mark) }}
               </span>
             </span>
@@ -104,7 +104,6 @@ import { breakpointsTailwind, useBreakpoints, useElementSize } from "@vueuse/cor
 import type { CalendarDate } from "#shared/utils/holdingPeriod";
 import {
   STATUS,
-  USD_CENTS,
   networkName,
   tokenSymbol,
   type UpcomingLot,
