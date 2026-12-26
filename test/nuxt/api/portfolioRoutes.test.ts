@@ -172,6 +172,7 @@ describe("Session lifetime", () => {
     const signedInAt = Date.now();
 
     const res = await signInResponse(WALLETS.mixed, earlier);
+    const answeredAt = Date.now();
 
     expect(res.status).toBe(200);
     const setCookie = sessionSetCookie(res) ?? "";
@@ -181,6 +182,7 @@ describe("Session lifetime", () => {
     // A cookie's Expires holds whole seconds.
     const expires = Date.parse(setCookie.match(/expires=([^;]+)/i)?.[1] ?? "");
     expect(expires).toBeGreaterThanOrEqual(signedInAt + SESSION_LIFETIME_MS - 1000);
+    expect(expires).toBeLessThanOrEqual(answeredAt + SESSION_LIFETIME_MS);
   });
 
   it("answers an expired Session at /api/auth/session as it answers no Session", async () => {
