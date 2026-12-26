@@ -7,12 +7,10 @@ import DashboardPage from "~/pages/dashboard.vue";
 
 // Intent: when every Portfolio read of a dashboard load fails, the dashboard
 // says the Portfolio could not be loaded and offers to try again, instead of
-// showing a $0 net worth and an empty Assets table, which a person with a
-// funded Wallet would read as an empty Wallet during a Data provider outage.
+// showing a $0 net worth and an empty Assets table.
 //
-// The network under the real $fetch client and the wallet's connected account
-// sit at the process boundary. TanStack Query runs with its default rule: one
-// try, then three retries 1, 2 and 4 seconds apart.
+// TanStack Query's default retries, 1, 2 and 4 seconds apart, end a failing
+// load at 7 seconds.
 const { network, client } = await vi.hoisted(async () => {
   const { createFetch } = await import("ofetch");
   const network = vi.fn<typeof fetch>();
@@ -71,8 +69,7 @@ function answer(status: number, body: unknown): Response {
 
 const upstreamFailed = () => answer(502, { statusCode: 502, message: "Upstream service failed" });
 
-// The Portfolio answers as the test says; Snapshot history fails as well, as in
-// an outage, and the Lots belong to the holding-period card's own tests.
+// Every other read fails too, as in an outage.
 function portfolioAnswers(portfolio: () => Response) {
   network.mockImplementation(async input =>
     String(input).endsWith(PORTFOLIO_URL) ? portfolio() : upstreamFailed(),

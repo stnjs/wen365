@@ -141,10 +141,8 @@ const {
   errorUpdatedAt,
 } = usePortfolio(address, { demo: showDemo });
 
-// A load whose every try failed, with no Portfolio held to show. TanStack keeps
-// errorUpdatedAt while Try again reads, so the message stays up, its button
-// spinning, until that read ends; a Portfolio read earlier stays on screen when
-// a refresh fails.
+// Unlike isError, errorUpdatedAt survives the refetch Try again starts, so the
+// message stays up until that read ends.
 const portfolioFailed = computed<boolean>(() => !portfolio.value && errorUpdatedAt.value > 0);
 
 const lastUpdated = computed<string>(() => {
@@ -166,9 +164,8 @@ const tryAgain = computed<ButtonProps>(() => ({
   onClick: () => void refetchPortfolio(),
 }));
 
-// The wallet connects before it signs in, so a slow sign-in leaves every read
-// of the load refused. Nothing else reads the Portfolio again once the Session
-// arrives.
+// A sign-in slower than the load's retries leaves every read refused, and
+// nothing else reads the Portfolio again once the Session arrives.
 watch(user, signedIn => {
   if (signedIn && portfolioFailed.value) void refetchPortfolio();
 });
