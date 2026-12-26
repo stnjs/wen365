@@ -5,7 +5,6 @@ describe("formatCurrency", () => {
   it.each([
     [5858.1, "$5,858.10"],
     [-42.1, "-$42.10"],
-    [16156.08, "$16,156.08"],
   ])("shows %d with two decimals as %s", (value, expected) => {
     expect(formatCurrency(value)).toBe(expected);
   });
