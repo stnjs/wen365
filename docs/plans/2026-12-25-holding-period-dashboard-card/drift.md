@@ -67,6 +67,10 @@ path: full
 - A Lot's progress bar kept the share it had on mount → `stale-ui-state`
 - The open table row was keyed by position, so another Token opened when rows reordered → `stale-ui-state`
 - `viewTokens` took a time-zone parameter no caller passed → `speculative-parameter`
+- The README's first picture still showed the "Coming soon" badge the landing page dropped → `plan-detail-missed`
+- The timeline's year label used dimmed text, too faint to read in light mode → `plan-detail-missed`
+- The timeline still reserved a whole-dollar label's width once values showed cents → `inaccurate-comment`
+- The card's Next up rows muted the dollar value together with the Network, unlike the design → `plan-detail-missed`
 
 ## Friction
 
