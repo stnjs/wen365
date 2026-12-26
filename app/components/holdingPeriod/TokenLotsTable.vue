@@ -216,7 +216,8 @@ const columns: TableColumn<TokenView>[] = [
   { id: "value", header: "Value", meta: alignEnd },
   { id: "date", header: "Long-term date", meta: alignEnd },
   // On a phone the badge drops its start padding, leaving the Token cell's end
-  // padding as the gap, so a five-figure value with cents keeps its Network whole.
+  // padding as the gap: a five-figure value with cents keeps its Network whole at
+  // 390 px, and narrower phones fall back to the ellipsis.
   {
     id: "status",
     header: "Status",
