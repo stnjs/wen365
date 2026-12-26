@@ -38,8 +38,8 @@ await setup({
     NUXT_ALCHEMY_API_KEY: "test-key",
     NUXT_PUBLIC_REOWN_PROJECT_ID: "test-project",
     // Sign-in registers the Wallet without waiting; the plugin refuses that
-    // call, as it refuses every host but Alchemy and the one Supabase path
-    // the Portfolio and history routes read.
+    // call, as it refuses every host but Alchemy and two Supabase paths: the
+    // wallets read of the Portfolio and history routes, and spend_nonce.
     NUXT_PUBLIC_SUPABASE_URL: "http://supabase.test",
     NUXT_PUBLIC_SUPABASE_KEY: "test-anon-key",
     NUXT_SUPABASE_SECRET_KEY: "test-secret-key",
