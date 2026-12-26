@@ -50,7 +50,7 @@
           :style="{ left: position(tick.at) }"
         >
           {{ tick.label }}
-          <span v-if="tick.year" class="block text-dimmed">{{ tick.year }}</span>
+          <span v-if="tick.year" class="block text-muted">{{ tick.year }}</span>
         </span>
       </div>
 
