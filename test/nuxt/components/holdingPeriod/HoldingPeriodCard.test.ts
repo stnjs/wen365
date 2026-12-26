@@ -39,7 +39,8 @@ const uiStubs = {
   UScrollArea: { template: "<div><slot /></div>" },
   UUser: {
     props: ["name", "description", "avatar"],
-    template: "<div><p>{{ name }}</p><p>{{ description }}</p></div>",
+    template:
+      '<div><p>{{ name }}</p><p><slot name="description">{{ description }}</slot></p></div>',
   },
   UEmpty: {
     props: ["title", "description", "actions", "icon"],

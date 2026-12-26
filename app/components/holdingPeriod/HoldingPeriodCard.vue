@@ -70,7 +70,6 @@
             >
               <UUser
                 :name="`${formatBalance(item.lot.amount)} ${tokenSymbol(item.token)}`"
-                :description="`${formatCurrency(item.lot.value, USD_CENTS)} · ${networkName(item.token.network)}`"
                 :avatar="tokenAvatar(item.token)"
                 :ui="{
                   root: 'min-w-0',
@@ -78,7 +77,12 @@
                   name: 'truncate tabular-nums',
                   description: 'truncate tabular-nums',
                 }"
-              />
+              >
+                <template #description>
+                  <span class="text-default">{{ formatCurrency(item.lot.value, USD_CENTS) }}</span>
+                  · {{ networkName(item.token.network) }}
+                </template>
+              </UUser>
               <div class="shrink-0 text-end tabular-nums">
                 <div class="text-sm font-medium" :class="STATUS[item.status].text">
                   {{ formatDaysLeft(item.countdown.daysLeft) }}
