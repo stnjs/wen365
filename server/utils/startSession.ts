@@ -10,14 +10,16 @@ import { internal } from "@server/errors";
  * the time since. h3 1.15 has no call that starts a new Session within a
  * request: clearing one makes the next read unseal the request's cookie again.
  * Replacing the request's entry in `event.context.sessions`, which h3 reads
- * before the cookie, does.
+ * before the cookie, does. The new Session keeps what the old one held, such as
+ * the spent nonce, as `setUserSession` did before, so only its start changes.
  */
 export async function startSession(event: H3Event, user: User): Promise<void> {
   const { name } = useRuntimeConfig(event).session;
   if (!name) throw internal("Server configuration error: missing runtimeConfig.session.name");
+  const { id: _previousId, ...held } = await getUserSession(event);
   event.context.sessions = {
     ...event.context.sessions,
-    [name]: { id: crypto.randomUUID(), createdAt: Date.now(), data: {} },
+    [name]: { id: crypto.randomUUID(), createdAt: Date.now(), data: held },
   };
   await setUserSession(event, { user });
 }
