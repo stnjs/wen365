@@ -341,12 +341,12 @@ describe("replayLots across Networks", () => {
     (_first, toOptimism, toArbitrum) => {
       const at = "2024-09-01T12:00:00Z";
       const lots = replayLots([
-        arrive(2n * ETH, "2024-01-01T00:00:00Z", { network: "base-mainnet" }),
+        arrive(2n * ETH, "2024-01-01T00:00:00Z", onBase),
         arrive(2n * ETH, "2024-03-01T00:00:00Z"),
         send(2n * ETH, "2024-09-01T11:59:00Z"),
         bridged(2n * ETH, at),
-        send(ETH, at, { network: "base-mainnet", id: toOptimism }),
-        send(2n * ETH, at, { network: "base-mainnet", id: toArbitrum }),
+        send(ETH, at, { ...onBase, id: toOptimism }),
+        send(2n * ETH, at, { ...onBase, id: toArbitrum }),
         arrive(ETH, "2024-09-01T12:05:00Z", { network: "opt-mainnet" }),
         arrive(2n * ETH, "2024-09-01T12:06:00Z", { network: "arb-mainnet" }),
       ]);

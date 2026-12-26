@@ -305,6 +305,8 @@ export function replayLots(
       a.id.localeCompare(b.id),
   );
 
+  // A pool's bridges at one instant share a step and a rank, so nothing enters
+  // or leaves that pool between them and the first can take for all of them.
   const bridgesAt = new Map<string, TimedTransfer[]>();
   for (const t of ordered) {
     if (!carriedSends.has(t.id)) continue;
