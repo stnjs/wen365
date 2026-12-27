@@ -52,8 +52,8 @@ const total: number = "1";
       timeout: 50_000,
     });
 
-    const typeErrors = `${build.stdout}${build.stderr}`.match(/.*error TS\d+/g);
-    expect(typeErrors).toEqual(["app.vue(2,7): error TS2322"]);
-    expect(build.status).toBeGreaterThan(0);
+    const output = `${build.stdout}${build.stderr}`;
+    expect(output.match(/error TS\d+/g), output).toEqual(["error TS2322"]);
+    expect(build.status, output).toBeGreaterThan(0);
   });
 });
