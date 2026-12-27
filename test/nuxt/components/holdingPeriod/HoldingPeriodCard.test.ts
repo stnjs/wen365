@@ -3,6 +3,7 @@ import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
+import { lotExplorerLink } from "~/components/holdingPeriod/holdingPeriodView";
 import { makeDatedLot } from "../../../factories/lots";
 
 // Intent: the dashboard card contract, AC-1 — the bar splits today's value into
@@ -70,11 +71,11 @@ function tooLongToken(symbol: string, tokenValue: number): TokenLotsDto {
   return { ...base(symbol, "arb-mainnet", 10, tokenValue), historyTooLong: true };
 }
 
-async function mountCard(lots: LotsDto) {
+async function mountCard(lots: LotsDto, demo = false) {
   mockFetch.mockResolvedValue(lots);
   const queryClient = new QueryClient();
   const wrapper = await mountSuspended(HoldingPeriodCard, {
-    props: { address: ADDRESS, demo: false },
+    props: { address: demo ? null : ADDRESS, demo },
     global: { stubs: uiStubs, plugins: [[VueQueryPlugin, { queryClient }]] },
   });
   await flushPromises();
@@ -157,5 +158,49 @@ describe("HoldingPeriodCard", () => {
     expect(wrapper.find("[data-testid='holding-period-next-up']").exists()).toBe(false);
     expect(wrapper.text()).toContain("Every dated lot is long-term");
     expect(barItem(wrapper, "Long-term now")?.text()).toMatch(/\$900$/);
+  });
+
+  // Intent: the lot-explorer-links contract, AC-4 and AC-5 — outside demo mode
+  // each Next up row is one link to its Lot's explorer page, opened in a new
+  // tab, whose accessible name holds the Lot's amount, Token symbol and
+  // explorer and says it opens a new tab; demo Lots are no links.
+  it("links each Next up row to its Lot's explorer page in a new tab", async () => {
+    const lot = makeDatedLot("2026-02-05", 1.4, 4543.17, "transfer", {
+      network: "matic-mainnet",
+      transactionHash: `0x${"5e".repeat(32)}`,
+    });
+    const weth = token("WETH", [lot], "matic-mainnet");
+    const wrapper = await mountCard({ tokens: [weth] });
+
+    const link = wrapper.find("[data-testid='holding-period-next-up'] li a");
+
+    expect(link.attributes("href")).toBe(lotExplorerLink(lot, weth, ADDRESS)?.href);
+    expect(link.attributes("target")).toBe("_blank");
+    expect(link.attributes("rel")).toContain("noopener");
+    expect(link.text()).toContain("1.4000 WETH");
+    expect(link.text()).toContain("43 days left");
+  });
+
+  it("names the Lot, its explorer and the new tab in a Next up link", async () => {
+    const lot = makeDatedLot("2026-02-05", 1.4, 4543.17, "transfer", {
+      network: "matic-mainnet",
+      transactionHash: `0x${"5e".repeat(32)}`,
+    });
+    const wrapper = await mountCard({ tokens: [token("WETH", [lot], "matic-mainnet")] });
+
+    const name = wrapper.find("[data-testid='holding-period-next-up'] a").text();
+
+    expect(name).toContain("1.4000 WETH");
+    expect(name).toContain("PolygonScan");
+    expect(name).toContain("opens in a new tab");
+  });
+
+  it("links no Next up row in demo mode", async () => {
+    const wrapper = await mountCard({ tokens: [] }, true);
+
+    const list = wrapper.find("[data-testid='holding-period-next-up']");
+
+    expect(list.findAll("li").length).toBeGreaterThan(0);
+    expect(list.findAll("a")).toHaveLength(0);
   });
 });

@@ -84,15 +84,16 @@
       </template>
 
       <template #expanded="{ row }">
-        <div class="space-y-4 py-2 md:ps-10 whitespace-normal">
-          <p v-if="row.original.token.historyTooLong" class="text-sm text-muted">
+        <div class="space-y-1 py-0.5 md:ps-10 whitespace-normal">
+          <p v-if="row.original.token.historyTooLong" class="py-1.5 text-sm text-muted">
             More than 10,000 transfers on {{ networkName(row.original.token.network) }}, so lots
             can’t be worked out.
           </p>
-          <div
+          <LotLink
             v-for="(lotView, index) in row.original.lots"
             :key="index"
-            class="space-y-1.5 animate-[slide-in-from-top-and-fade_200ms_ease-out_both] motion-reduce:animate-none"
+            :explorer="lotView.explorer"
+            class="flex flex-col gap-1.5 -mx-2 px-2 py-1.5 animate-[slide-in-from-top-and-fade_200ms_ease-out_both] motion-reduce:animate-none"
             :class="ENTRY_DELAYS[Math.min(index, ENTRY_DELAYS.length - 1)]"
           >
             <div class="flex justify-between gap-4 text-sm">
@@ -121,6 +122,12 @@
                       ? "carried across networks"
                       : "arrived by transfer"
                   }}
+                  <UIcon
+                    v-if="lotView.explorer"
+                    name="i-lucide-external-link"
+                    class="size-3 align-[-0.125em]"
+                    aria-hidden="true"
+                  />
                 </span>
                 <span>
                   Long-term {{ lotView.countdown.isLongTerm ? "since" : "on" }}
@@ -128,8 +135,16 @@
                 </span>
               </div>
             </template>
-            <p v-else class="text-xs text-muted">Not explained by transfer history</p>
-          </div>
+            <p v-else class="text-xs text-muted">
+              Not explained by transfer history
+              <UIcon
+                v-if="lotView.explorer"
+                name="i-lucide-external-link"
+                class="size-3 align-[-0.125em]"
+                aria-hidden="true"
+              />
+            </p>
+          </LotLink>
         </div>
       </template>
     </UTable>
@@ -147,6 +162,7 @@
 import type { Row } from "@tanstack/vue-table";
 import type { TableColumn } from "@nuxt/ui";
 import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
+import LotLink from "~/components/holdingPeriod/LotLink.vue";
 import LotProgress from "~/components/holdingPeriod/LotProgress.vue";
 import {
   STATUS,

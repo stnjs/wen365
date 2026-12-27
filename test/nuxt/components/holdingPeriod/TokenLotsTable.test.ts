@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import TokenLotsTable from "~/components/holdingPeriod/TokenLotsTable.vue";
-import { viewTokens } from "~/components/holdingPeriod/holdingPeriodView";
+import { lotExplorerLink, viewTokens } from "~/components/holdingPeriod/holdingPeriodView";
+import { buildDemoLots } from "~/utils/demoLots";
 import { makeDatedLot, makeUndatedLot } from "../../../factories/lots";
 
 // Intent: the dashboard card contract, AC-2 — the Holding period page's table
@@ -95,9 +96,9 @@ function tooLongToken(name: string, tokenValue: number): TokenLotsDto {
   return { ...base(name, "arb-mainnet", 10, tokenValue), historyTooLong: true };
 }
 
-async function mountTable(tokens: TokenLotsDto[]) {
+async function mountTable(tokens: TokenLotsDto[], address: string | null = null) {
   return mountSuspended(TokenLotsTable, {
-    props: { views: viewTokens(tokens, new Date()) },
+    props: { views: viewTokens(tokens, new Date(), address) },
     global: { stubs: uiStubs },
   });
 }
@@ -111,6 +112,9 @@ function rowOf(wrapper: Table, name: string) {
   if (!row) throw new Error(`no row for ${name}`);
   return row;
 }
+
+const ADDRESS = "0x00000000000000000000000000000000000000aa";
+const ARRIVAL: LotArrival = { network: "eth-mainnet", transactionHash: `0x${"3c".repeat(32)}` };
 
 // The first row opens expanded, so a one-Token table shows that Token's Lots.
 const lotsText = (wrapper: Table) => wrapper.find("[data-testid='token-lots']").text();
@@ -314,5 +318,80 @@ describe("TokenLotsTable", () => {
     expect(lotsText(wrapper)).toContain(
       "More than 10,000 transfers on Arbitrum, so lots can’t be worked out.",
     );
+  });
+
+  // Intent: the lot-explorer-links contract, AC-3 and AC-5 — outside demo mode
+  // every Lot line of an expanded Token row is one link to its Lot's explorer
+  // page, opened in a new tab, that leaves the row expanded when followed; its
+  // accessible name holds the Lot's amount, Token symbol and explorer and says
+  // it opens a new tab; demo Lots are no links.
+  it("makes each Lot line one link to its explorer page in a new tab", async () => {
+    const lots = [makeDatedLot("2024-03-01", 2, 40, "transfer", ARRIVAL), makeUndatedLot(1, 20)];
+    const coin = token("Coin", lots);
+    const wrapper = await mountTable([coin], ADDRESS);
+
+    const links = wrapper.findAll("[data-testid='token-lots'] a");
+
+    expect(links.map(link => link.attributes("href"))).toEqual(
+      lots.map(lot => lotExplorerLink(lot, coin, ADDRESS)?.href),
+    );
+    expect(links.map(link => link.text())).toEqual([
+      expect.stringMatching(/^2\.0000 COIN.*Long-term since Mar 2, 2025/s),
+      expect.stringMatching(/^1\.0000 COIN.*Not explained by transfer history/s),
+    ]);
+    for (const link of links) {
+      expect(link.attributes("target")).toBe("_blank");
+      expect(link.attributes("rel")).toContain("noopener");
+    }
+  });
+
+  it("names the Lot, its explorer and the new tab in a Lot link", async () => {
+    const wrapper = await mountTable(
+      [token("Coin", [makeDatedLot("2024-03-01", 2, 40, "transfer", ARRIVAL)])],
+      ADDRESS,
+    );
+
+    const name = wrapper.find("[data-testid='token-lots'] a").text();
+
+    expect(name).toContain("2.0000 COIN");
+    expect(name).toContain("Etherscan");
+    expect(name).toContain("opens in a new tab");
+  });
+
+  it("keeps the Token row expanded when one of its Lot links is clicked", async () => {
+    const { UTable: _stubbedTable, ...stubs } = uiStubs;
+    const wrapper = await mountSuspended(TokenLotsTable, {
+      props: {
+        views: viewTokens(
+          [token("Coin", [makeDatedLot("2024-03-01", 2, 40, "transfer", ARRIVAL)])],
+          new Date(),
+          ADDRESS,
+        ),
+      },
+      global: { stubs },
+      attachTo: document.body,
+    });
+    const stayOnPage = (event: Event) => event.preventDefault();
+    window.addEventListener("click", stayOnPage);
+    try {
+      await wrapper.find("a[target='_blank']").trigger("click");
+
+      expect(wrapper.find("a[target='_blank']").exists()).toBe(true);
+    } finally {
+      window.removeEventListener("click", stayOnPage);
+      wrapper.unmount();
+    }
+  });
+
+  it("links no Lot in demo mode", async () => {
+    const wrapper = await mountSuspended(TokenLotsTable, {
+      props: { views: viewTokens(buildDemoLots().tokens, new Date(), null) },
+      global: { stubs: uiStubs },
+    });
+
+    const lots = wrapper.find("[data-testid='token-lots']");
+
+    expect(lots.text()).toContain("arrived by transfer");
+    expect(lots.findAll("a")).toHaveLength(0);
   });
 });
