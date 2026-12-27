@@ -27,8 +27,7 @@ createAppKit({
   projectId: $reownProjectId,
   metadata: {
     name: "wen365",
-    description:
-      "Portfolio tracker and tax status tracker for crypto assets across multiple chains.",
+    description: "Portfolio and holding-period tracker for crypto assets across multiple chains.",
     url: window.location.origin,
     icons: [`${window.location.origin}/favicon.svg`],
   },
