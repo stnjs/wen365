@@ -38,3 +38,6 @@ A person reading the holding-period tracker can click any Lot, on the dashboard 
 ## Amendments
 
 <!-- After approval only. Each: `- YYYY-MM-DD — AC-n: what changed — why`. Bump `approved:` in the same commit, only on the human's explicit approval. Never edit anything above this section after approval. -->
+
+- 2026-12-27 — AC-3: every mark of the "Upcoming long-term dates" timeline on the Holding period page is also a link to its Lot's explorer page, opened in a new tab, and a mark of several Lots opens a menu with one such link per Lot; this lifts the out-of-scope line on the timeline's marks — the human asked on review for the explorer link behind every Lot in the timeline.
+- 2026-12-27 — AC-5: the icon sits after the Lot's amount and Token symbol on the dashboard card, after its dollar value in the table and after its date on the timeline, and the timeline's links and menu items meet the rest of AC-5 — the human asked on review to move the icons there.
