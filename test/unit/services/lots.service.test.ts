@@ -93,8 +93,9 @@ describe("getLots", () => {
   });
 
   // Intent: the lot-explorer-links contract, AC-1 — the answer names each dated
-  // Lot's arrival, so the dashboard can link to it, and none for units with no date.
-  it("names each dated Lot's arrival and none for units with no date", async () => {
+  // Lot's arrival, so the dashboard can link to it, and none for units with no
+  // date. Half an ETH bought on Ethereum is carried to Base, which holds 0.75.
+  async function lotsOfBaseEth() {
     const balances = createInMemoryBalanceSource([token({ network: "base-mainnet" })]);
     const bought = transfer({
       direction: "in",
@@ -111,16 +112,24 @@ describe("getLots", () => {
         network: "base-mainnet",
       }),
     ]);
-
     const lots = await getLots(WALLET, balances, transfers);
+    return { bought, lots: lots.tokens[0]?.lots ?? [] };
+  }
 
-    const [carried, undated] = lots.tokens[0]?.lots ?? [];
-    expect(carried).toMatchObject({
+  it("names a carried Lot's arrival on the Network it was bought on", async () => {
+    const { bought, lots } = await lotsOfBaseEth();
+
+    expect(lots[0]).toMatchObject({
       origin: "bridge",
       arrival: { network: "eth-mainnet", transactionHash: bought.hash },
     });
-    expect(undated).toMatchObject({ acquiredAt: null, amount: 0.25 });
-    expect(undated).not.toHaveProperty("arrival");
+  });
+
+  it("names no arrival for units with no date", async () => {
+    const { lots } = await lotsOfBaseEth();
+
+    expect(lots[1]).toMatchObject({ acquiredAt: null, amount: 0.25 });
+    expect(lots[1]).not.toHaveProperty("arrival");
   });
 
   it("marks a Token on a truncated Network as history too long, with no Lots", async () => {

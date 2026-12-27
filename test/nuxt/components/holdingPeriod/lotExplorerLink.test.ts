@@ -9,7 +9,7 @@ import { makeDatedLot, makeUndatedLot } from "../../../factories/lots";
 
 const ADDRESS = "0x00000000000000000000000000000000000000aa";
 const HASH = `0x${"3c".repeat(32)}`;
-const LINK_CONTRACT = "0x514910771af9ca656af840dff83e8264ecf986ca";
+const LINK_CONTRACT = "0x0000000000000000000000000000000000000002";
 
 function token(
   network: NetworkId,

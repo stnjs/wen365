@@ -87,7 +87,7 @@ describe("alchemy transfer source", () => {
     expect(params).not.toHaveProperty("contractAddresses");
   });
 
-  it("maps each transfer to its exact raw amount, lowercase Token Address and transaction hash", async () => {
+  it("maps each transfer's fields exactly: raw amount, lowercase Token Address, transaction hash", async () => {
     const usdcHash = `0x${"ab".repeat(32)}`;
     const sendHash = `0x${"cd".repeat(32)}`;
     answer({

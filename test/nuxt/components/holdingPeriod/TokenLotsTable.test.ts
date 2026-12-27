@@ -330,7 +330,7 @@ describe("TokenLotsTable", () => {
     const coin = token("Coin", lots);
     const wrapper = await mountTable([coin], ADDRESS);
 
-    const links = wrapper.findAll("[data-testid='token-lots'] a");
+    const links = wrapper.findAll("[data-testid='token-lots'] a[href]");
 
     expect(links.map(link => link.attributes("href"))).toEqual(
       lots.map(lot => lotExplorerLink(lot, coin, ADDRESS)?.href),
@@ -345,13 +345,13 @@ describe("TokenLotsTable", () => {
     }
   });
 
-  it("names the Lot, its explorer and the new tab in a Lot link", async () => {
+  it("says which Lot a Lot link opens, on which explorer, in a new tab", async () => {
     const wrapper = await mountTable(
       [token("Coin", [makeDatedLot("2024-03-01", 2, 40, "transfer", ARRIVAL)])],
       ADDRESS,
     );
 
-    const name = wrapper.find("[data-testid='token-lots'] a").text();
+    const name = wrapper.find("[data-testid='token-lots'] a[href]").text();
 
     expect(name).toContain("2.0000 COIN");
     expect(name).toContain("Etherscan");
@@ -374,9 +374,9 @@ describe("TokenLotsTable", () => {
     const stayOnPage = (event: Event) => event.preventDefault();
     window.addEventListener("click", stayOnPage);
     try {
-      await wrapper.find("a[target='_blank']").trigger("click");
+      await wrapper.find("a[href]").trigger("click");
 
-      expect(wrapper.find("a[target='_blank']").exists()).toBe(true);
+      expect(wrapper.find("a[href]").exists()).toBe(true);
     } finally {
       window.removeEventListener("click", stayOnPage);
       wrapper.unmount();
@@ -392,6 +392,6 @@ describe("TokenLotsTable", () => {
     const lots = wrapper.find("[data-testid='token-lots']");
 
     expect(lots.text()).toContain("arrived by transfer");
-    expect(lots.findAll("a")).toHaveLength(0);
+    expect(lots.findAll("a[href]")).toHaveLength(0);
   });
 });

@@ -172,7 +172,7 @@ describe("HoldingPeriodCard", () => {
     const weth = token("WETH", [lot], "matic-mainnet");
     const wrapper = await mountCard({ tokens: [weth] });
 
-    const link = wrapper.find("[data-testid='holding-period-next-up'] li a");
+    const link = wrapper.find("[data-testid='holding-period-next-up'] a[href]");
 
     expect(link.attributes("href")).toBe(lotExplorerLink(lot, weth, ADDRESS)?.href);
     expect(link.attributes("target")).toBe("_blank");
@@ -181,14 +181,14 @@ describe("HoldingPeriodCard", () => {
     expect(link.text()).toContain("43 days left");
   });
 
-  it("names the Lot, its explorer and the new tab in a Next up link", async () => {
+  it("says which Lot a Next up link opens, on which explorer, in a new tab", async () => {
     const lot = makeDatedLot("2026-02-05", 1.4, 4543.17, "transfer", {
       network: "matic-mainnet",
       transactionHash: `0x${"5e".repeat(32)}`,
     });
     const wrapper = await mountCard({ tokens: [token("WETH", [lot], "matic-mainnet")] });
 
-    const name = wrapper.find("[data-testid='holding-period-next-up'] a").text();
+    const name = wrapper.find("[data-testid='holding-period-next-up'] a[href]").text();
 
     expect(name).toContain("1.4000 WETH");
     expect(name).toContain("PolygonScan");
@@ -200,7 +200,7 @@ describe("HoldingPeriodCard", () => {
 
     const list = wrapper.find("[data-testid='holding-period-next-up']");
 
-    expect(list.findAll("li").length).toBeGreaterThan(0);
-    expect(list.findAll("a")).toHaveLength(0);
+    expect(list.text()).toContain("days left");
+    expect(list.findAll("a[href]")).toHaveLength(0);
   });
 });
