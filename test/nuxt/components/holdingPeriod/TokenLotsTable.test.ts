@@ -282,6 +282,7 @@ describe("TokenLotsTable", () => {
           origin: "transfer",
           amount: 1,
           value: 10,
+          arrival: null,
         };
         const wrapper = await mountTable([token("Coin", [lot])]);
 

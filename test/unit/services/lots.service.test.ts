@@ -33,6 +33,7 @@ const transfer = (
   seq += 1;
   return {
     id: `t${seq}`,
+    hash: `0x${seq.toString(16).padStart(64, "0")}`,
     network: "eth-mainnet",
     tokenAddress: null,
     symbol: "ETH",
@@ -59,7 +60,7 @@ describe("getLots", () => {
       tokenValue: 1500,
       historyTooLong: false,
     });
-    expect(lots.tokens[0]?.lots).toEqual([
+    expect(lots.tokens[0]?.lots).toMatchObject([
       {
         acquiredAt: "2024-01-01T00:00:00Z",
         amount: 0.5,
@@ -89,6 +90,37 @@ describe("getLots", () => {
       value: 500,
       origin: "unknown",
     });
+  });
+
+  // Intent: the lot-explorer-links contract, AC-1 — the answer names each dated
+  // Lot's arrival, so the dashboard can link to it, and none for units with no date.
+  it("names each dated Lot's arrival and none for units with no date", async () => {
+    const balances = createInMemoryBalanceSource([token({ network: "base-mainnet" })]);
+    const bought = transfer({
+      direction: "in",
+      amount: ETH / 2n,
+      timestamp: "2024-01-01T00:00:00Z",
+    });
+    const transfers = createInMemoryTransferSource([
+      bought,
+      transfer({ direction: "out", amount: ETH / 2n, timestamp: "2024-06-01T12:00:00Z" }),
+      transfer({
+        direction: "in",
+        amount: ETH / 2n,
+        timestamp: "2024-06-01T12:10:00Z",
+        network: "base-mainnet",
+      }),
+    ]);
+
+    const lots = await getLots(WALLET, balances, transfers);
+
+    const [carried, undated] = lots.tokens[0]?.lots ?? [];
+    expect(carried).toMatchObject({
+      origin: "bridge",
+      arrival: { network: "eth-mainnet", transactionHash: bought.hash },
+    });
+    expect(undated).toMatchObject({ acquiredAt: null, amount: 0.25 });
+    expect(undated).not.toHaveProperty("arrival");
   });
 
   it("marks a Token on a truncated Network as history too long, with no Lots", async () => {
@@ -223,7 +255,7 @@ describe("getLots", () => {
     const lots = await getLots(WALLET, balances, transfers);
 
     const optimism = lots.tokens.find(t => t.network === "opt-mainnet");
-    expect(optimism?.lots).toEqual([
+    expect(optimism?.lots).toMatchObject([
       { acquiredAt: "2024-09-01T12:05:00Z", amount: 1, value: 2000, origin: "transfer" },
     ]);
   });
@@ -412,7 +444,7 @@ describe("getLots with the known-Token list", () => {
 
     const lots = await getLots(WALLET, balances, transfers);
 
-    expect(lots.tokens[0]?.lots).toEqual([
+    expect(lots.tokens[0]?.lots).toMatchObject([
       { acquiredAt: "2025-10-03T09:00:00Z", amount: 999.5, value: 999.5, origin: "bridge" },
     ]);
   });
@@ -423,7 +455,7 @@ describe("getLots with the known-Token list", () => {
 
     const lots = await getLots(WALLET, balances, transfers);
 
-    expect(lots.tokens[0]?.lots).toEqual([
+    expect(lots.tokens[0]?.lots).toMatchObject([
       { acquiredAt: "2026-12-01T10:05:00Z", amount: 999.5, value: 999.5, origin: "transfer" },
     ]);
   });

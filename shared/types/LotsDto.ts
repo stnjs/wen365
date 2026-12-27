@@ -8,6 +8,12 @@ import type { TokenMetadataDto } from "./TokenMetadataDto";
  */
 export type DatedLotOrigin = "transfer" | "bridge";
 
+/** The arrival a dated Lot's purchase date comes from, on the Network it landed on. */
+export interface LotArrival {
+  network: NetworkId;
+  transactionHash: string;
+}
+
 interface LotAmounts {
   /** Units of the Token, as a decimal number. */
   amount: number;
@@ -20,6 +26,12 @@ export interface DatedLotDto extends LotAmounts {
   /** ISO 8601 UTC instant of purchase. */
   acquiredAt: string;
   origin: DatedLotOrigin;
+  /**
+   * Its own arrival for a `transfer`; for a `bridge`, the arrival on the
+   * Network its units were first dated on. Null only in demo mode, whose Lots
+   * have no transactions.
+   */
+  arrival: LotArrival | null;
 }
 
 /** Units the transfer history does not explain: no date, so no origin to give. */

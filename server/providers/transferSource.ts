@@ -9,6 +9,8 @@
 export interface Transfer {
   /** Unique per transfer and direction; the adapter drops repeats. */
   id: string;
+  /** Hash of the transaction the transfer is part of; one transaction may hold several transfers. */
+  hash: string;
   network: NetworkId;
   /** Lowercase contract Address; null for the Network's native Token. */
   tokenAddress: string | null;
