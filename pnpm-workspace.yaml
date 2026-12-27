@@ -19,7 +19,7 @@ overrides:
   # Remove when all of them ask for ws 8.23 or later.
   "ws@>=8.0.0 <8.23.0": "^8.23.1"
   # @nuxt/ui 4.11.3 resolves @nuxt/schema 4.5.2. Remove when @nuxt/ui reaches 4.13.
-  "@nuxt/schema@<4.6.4": "4.6.4"
+  "@nuxt/schema@<4.7.1": "4.7.1"
   # The build tracer uses node-pre-gyp only to locate binaries, so tar 8 loads and never extracts.
   # Remove when @mapbox/node-pre-gyp moves to tar 8 itself.
   "@mapbox/node-pre-gyp>tar": "^8.0.2"
@@ -30,8 +30,3 @@ overrides:
   "js-beautify>glob": "^14.0.9"
   # fontless and the ESLint config inspector ask for esbuild 0.27. Remove when both move to 0.28.
   "esbuild@>=0.27.3 <0.28.1": "^0.28.2"
-
-patchedDependencies:
-  # The build's type check hands its tsconfig path to a shell unquoted, so a folder with a space
-  # in its name fails the build. Remove when Nuxt reaches 4.7, which uses vite-plugin-checker 1.
-  "vite-plugin-checker@0.14.5": patches/vite-plugin-checker@0.14.5.patch
