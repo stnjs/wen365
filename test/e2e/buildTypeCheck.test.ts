@@ -15,8 +15,7 @@ beforeEach(() => {
   project = mkdtempSync(join(tmpdir(), "wen365 build "));
   symlinkSync(join(REPO, "node_modules"), join(project, "node_modules"));
   copyFileSync(join(REPO, "tsconfig.json"), join(project, "tsconfig.json"));
-  // Vitest's environment makes Nuxt skip the type check unless test is false, and
-  // Nuxt's default build folder sits in the node_modules shared with the repo.
+  // Vitest's environment makes Nuxt skip the type check unless test is false.
   writeFileSync(
     join(project, "nuxt.config.ts"),
     `export default defineNuxtConfig({
@@ -24,7 +23,6 @@ beforeEach(() => {
       ssr: false,
       test: false,
       telemetry: false,
-      buildDir: ".nuxt",
       typescript: { typeCheck: true },
     });`,
   );
