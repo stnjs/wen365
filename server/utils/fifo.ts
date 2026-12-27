@@ -26,12 +26,11 @@ export function poolKey(network: NetworkId, tokenAddress: string | null): string
 
 const keyOf = (t: Transfer) => poolKey(t.network, t.tokenAddress);
 
-/** A Lot of `amount` units dated on the arrival `t`. */
-const lotFrom = (t: Transfer, amount: bigint): Lot => ({
+const lotDatedOn = (t: Transfer, amount: bigint): Lot => ({
   acquiredAt: t.timestamp,
   amount,
   origin: "transfer",
-  arrival: { network: t.network, transactionHash: t.hash },
+  arrival: { network: t.network, transactionHash: t.transactionHash },
 });
 
 /** A transfer with its timestamp parsed once, since the replay compares it many times. */
@@ -204,7 +203,7 @@ function carriedLots(sent: SentLots, arrival: Transfer): Lot[] {
     given = upTo;
   }
   const left = arrival.amount - (given - givenOnArrival);
-  if (left > 0n) carried.push(lotFrom(arrival, left));
+  if (left > 0n) carried.push(lotDatedOn(arrival, left));
   return carried;
 }
 
@@ -390,7 +389,7 @@ export function replayLots(
     }
     const sendId = carries.get(t.id);
     const sent = sendId ? sentLots.get(sendId) : undefined;
-    const lots: Lot[] = sent ? carriedLots(sent, t) : [lotFrom(t, t.amount)];
+    const lots: Lot[] = sent ? carriedLots(sent, t) : [lotDatedOn(t, t.amount)];
     lots.forEach(lot => insertByDate(pool, lot));
     if (sent) {
       let carriedNow = carriedIn.get(key);

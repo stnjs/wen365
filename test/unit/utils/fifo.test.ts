@@ -18,7 +18,7 @@ function transfer(
   seq += 1;
   return {
     id: `t${seq}`,
-    hash: `0x${seq.toString(16).padStart(64, "0")}`,
+    transactionHash: `0x${seq.toString(16).padStart(64, "0")}`,
     network: "eth-mainnet",
     tokenAddress: null,
     symbol: "ETH",
@@ -34,7 +34,7 @@ const send = (amount: bigint, timestamp: string, more: Partial<Transfer> = {}) =
 const summary = (lots: Lot[] | undefined) =>
   (lots ?? []).map(l => [l.acquiredAt, l.amount, l.origin]);
 
-const arrivalOf = (t: Transfer) => ({ network: t.network, transactionHash: t.hash });
+const arrivalOf = (t: Transfer) => ({ network: t.network, transactionHash: t.transactionHash });
 const arrivals = (lots: Lot[] | undefined) => (lots ?? []).map(l => [l.amount, l.arrival]);
 
 // Two same-second bridges replay in transfer-id order unless the replay
@@ -531,7 +531,7 @@ describe("replayLots arrivals", () => {
     const lots = replayLots([bought]);
 
     expect(arrivals(lots.get(poolKey("matic-mainnet", null)))).toEqual([
-      [ETH, { network: "matic-mainnet", transactionHash: bought.hash }],
+      [ETH, { network: "matic-mainnet", transactionHash: bought.transactionHash }],
     ]);
   });
 
@@ -588,7 +588,7 @@ describe("replayLots arrivals", () => {
 
     expect(arrivals(lots.get(BASE_POOL))).toEqual([
       [ETH / 2n, arrivalOf(bought)],
-      [ETH / 2n, { network: "base-mainnet", transactionHash: carry.hash }],
+      [ETH / 2n, { network: "base-mainnet", transactionHash: carry.transactionHash }],
     ]);
   });
 

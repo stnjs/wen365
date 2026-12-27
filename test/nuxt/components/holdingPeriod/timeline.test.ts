@@ -48,7 +48,8 @@ function token(
   };
 }
 
-const marksOf = (tokens: TokenLotsDto[]) => timelineMarks(upcomingLots(viewTokens(tokens, TODAY)));
+const marksOf = (tokens: TokenLotsDto[]) =>
+  timelineMarks(upcomingLots(viewTokens(tokens, TODAY, null)));
 
 describe("timeline", () => {
   it("groups a Token's Lots on one Network by the month they turn long-term", () => {

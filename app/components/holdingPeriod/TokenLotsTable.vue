@@ -92,7 +92,7 @@
           <LotLink
             v-for="(lotView, index) in row.original.lots"
             :key="index"
-            :explorer="lotView.explorer"
+            :link="lotView.explorerLink"
             class="flex flex-col gap-1.5 -mx-2 px-2 py-1.5 animate-[slide-in-from-top-and-fade_200ms_ease-out_both] motion-reduce:animate-none"
             :class="ENTRY_DELAYS[Math.min(index, ENTRY_DELAYS.length - 1)]"
           >
@@ -123,7 +123,7 @@
                       : "arrived by transfer"
                   }}
                   <UIcon
-                    v-if="lotView.explorer"
+                    v-if="lotView.explorerLink"
                     name="i-lucide-external-link"
                     class="size-3 align-[-0.125em]"
                     aria-hidden="true"
@@ -138,7 +138,7 @@
             <p v-else class="text-xs text-muted">
               Not explained by transfer history
               <UIcon
-                v-if="lotView.explorer"
+                v-if="lotView.explorerLink"
                 name="i-lucide-external-link"
                 class="size-3 align-[-0.125em]"
                 aria-hidden="true"

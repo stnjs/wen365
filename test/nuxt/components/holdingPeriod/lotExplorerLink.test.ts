@@ -40,7 +40,7 @@ describe("lotExplorerLink", () => {
 
     expect(link).toEqual({
       href: `https://polygonscan.com/tx/${HASH}`,
-      shows: "its arrival on PolygonScan",
+      destination: "its arrival on PolygonScan",
     });
   });
 
@@ -54,7 +54,7 @@ describe("lotExplorerLink", () => {
 
     expect(link).toEqual({
       href: `https://etherscan.io/tx/${HASH}`,
-      shows: "its arrival on Etherscan",
+      destination: "its arrival on Etherscan",
     });
   });
 
@@ -65,7 +65,7 @@ describe("lotExplorerLink", () => {
 
     expect(link).toEqual({
       href: `https://etherscan.io/token/${LINK_CONTRACT}?a=${ADDRESS}`,
-      shows: "your LINK transfers on Etherscan",
+      destination: "your LINK transfers on Etherscan",
     });
   });
 
@@ -76,7 +76,7 @@ describe("lotExplorerLink", () => {
 
     expect(link).toEqual({
       href: `https://polygonscan.com/address/${ADDRESS}`,
-      shows: "your POL transfers on PolygonScan",
+      destination: "your POL transfers on PolygonScan",
     });
   });
 });

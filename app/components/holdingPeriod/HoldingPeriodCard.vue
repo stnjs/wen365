@@ -74,7 +74,7 @@
               :class="ENTRY_DELAYS[index]"
             >
               <LotLink
-                :explorer="item.explorer"
+                :link="item.explorerLink"
                 class="flex items-center justify-between gap-4 -mx-2 px-2 py-1"
               >
                 <UUser
@@ -91,7 +91,7 @@
                     <span class="text-default">{{ formatCurrency(item.lot.value) }}</span>
                     · {{ networkName(item.token.network) }}
                     <UIcon
-                      v-if="item.explorer"
+                      v-if="item.explorerLink"
                       name="i-lucide-external-link"
                       class="size-3 align-[-0.125em]"
                       aria-hidden="true"

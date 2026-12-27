@@ -24,7 +24,7 @@ export function useLotViews(address: MaybeRef<string | null | undefined>, demo: 
     viewTokens(
       query.data.value?.tokens ?? [],
       new Date(`${today.value}T12:00:00`),
-      unref(demo) ? null : (unref(address) ?? null),
+      unref(address) ?? null,
     ),
   );
   const sums = computed<StatusSums>(() => sumsByStatus(views.value));

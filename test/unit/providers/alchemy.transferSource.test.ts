@@ -128,7 +128,7 @@ describe("alchemy transfer source", () => {
       transfers: [
         {
           id: `in:${usdcHash}:log:3`,
-          hash: usdcHash,
+          transactionHash: usdcHash,
           network: "base-mainnet",
           tokenAddress: USDC,
           symbol: "USDC",
@@ -139,7 +139,7 @@ describe("alchemy transfer source", () => {
         },
         {
           id: "out:0x01:external",
-          hash: sendHash,
+          transactionHash: sendHash,
           network: "base-mainnet",
           tokenAddress: null,
           symbol: "ETH",

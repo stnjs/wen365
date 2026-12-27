@@ -72,7 +72,7 @@ _Avoid_: token list, allowlist, whitelist.
 - A **Snapshot** contains a frozen list of **Tokens** at the time it was taken; a **Portfolio** contains the current list.
 - Every **Token** belongs to exactly one **Network**.
 - A **Token** in a **Portfolio** has zero or more **Lots**; each **Lot** has one **Long-term date**, unless its date is unknown.
-- A dated **Lot** names the arrival its purchase date comes from, on one **Network**, which its **Network**'s **Block explorer** shows.
+- A dated **Lot** names the arrival its purchase date comes from, on one **Network**, which that **Network**'s **Block explorer** shows; for a carried **Lot** it is not the **Network** the **Lot** sits on.
 
 ## Example dialogue
 

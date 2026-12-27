@@ -3,7 +3,6 @@ import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
-import { lotExplorerLink } from "~/components/holdingPeriod/holdingPeriodView";
 import { makeDatedLot } from "../../../factories/lots";
 
 // Intent: the dashboard card contract, AC-1 — the bar splits today's value into
@@ -169,12 +168,11 @@ describe("HoldingPeriodCard", () => {
       network: "matic-mainnet",
       transactionHash: `0x${"5e".repeat(32)}`,
     });
-    const weth = token("WETH", [lot], "matic-mainnet");
-    const wrapper = await mountCard({ tokens: [weth] });
+    const wrapper = await mountCard({ tokens: [token("WETH", [lot], "matic-mainnet")] });
 
     const link = wrapper.find("[data-testid='holding-period-next-up'] a[href]");
 
-    expect(link.attributes("href")).toBe(lotExplorerLink(lot, weth, ADDRESS)?.href);
+    expect(link.attributes("href")).toBe(`https://polygonscan.com/tx/0x${"5e".repeat(32)}`);
     expect(link.attributes("target")).toBe("_blank");
     expect(link.attributes("rel")).toContain("noopener");
     expect(link.text()).toContain("1.4000 WETH");

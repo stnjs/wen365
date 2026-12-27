@@ -20,7 +20,7 @@ export const SOON_DAYS = 90;
 export interface ExplorerLink {
   href: string;
   /** What the page shows, as in "its arrival on Etherscan". */
-  shows: string;
+  destination: string;
 }
 
 export interface LotView {
@@ -29,7 +29,7 @@ export interface LotView {
   countdown: LotCountdown | null;
   status: LotStatus;
   /** Null in demo mode, whose Lots have no transactions and no Address. */
-  explorer: ExplorerLink | null;
+  explorerLink: ExplorerLink | null;
 }
 
 /**
@@ -83,7 +83,7 @@ export function lotExplorerLink(
     const explorer = NETWORK_BY_ID[lot.arrival.network].explorer;
     return {
       href: `${explorer.url}/tx/${encodeURIComponent(lot.arrival.transactionHash)}`,
-      shows: `its arrival on ${explorer.name}`,
+      destination: `its arrival on ${explorer.name}`,
     };
   }
   if (!address) return null;
@@ -93,7 +93,7 @@ export function lotExplorerLink(
     href: token.tokenAddress
       ? `${explorer.url}/token/${encodeURIComponent(token.tokenAddress)}?a=${holder}`
       : `${explorer.url}/address/${holder}`,
-    shows: `your ${tokenSymbol(token)} transfers on ${explorer.name}`,
+    destination: `your ${tokenSymbol(token)} transfers on ${explorer.name}`,
   };
 }
 
@@ -107,11 +107,7 @@ export function tokenKey(token: TokenLotsDto): string {
  * undated; ties go to the larger value. Dates are read in the browser's time
  * zone.
  */
-export function viewTokens(
-  tokens: TokenLotsDto[],
-  now: Date,
-  address: string | null = null,
-): TokenView[] {
+export function viewTokens(tokens: TokenLotsDto[], now: Date, address: string | null): TokenView[] {
   const views = tokens.map((token): TokenView => {
     const lots = (token.historyTooLong ? [] : token.lots).map((lot): LotView => {
       const countdown = lot.acquiredAt ? lotCountdown(lot.acquiredAt, now) : null;
@@ -119,7 +115,7 @@ export function viewTokens(
         lot,
         countdown,
         status: lotStatus(countdown),
-        explorer: lotExplorerLink(lot, token, address),
+        explorerLink: lotExplorerLink(lot, token, address),
       };
     });
     const dated = lots.flatMap(l => (l.countdown ? [l.countdown] : []));

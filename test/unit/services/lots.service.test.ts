@@ -33,7 +33,7 @@ const transfer = (
   seq += 1;
   return {
     id: `t${seq}`,
-    hash: `0x${seq.toString(16).padStart(64, "0")}`,
+    transactionHash: `0x${seq.toString(16).padStart(64, "0")}`,
     network: "eth-mainnet",
     tokenAddress: null,
     symbol: "ETH",
@@ -121,7 +121,7 @@ describe("getLots", () => {
 
     expect(lots[0]).toMatchObject({
       origin: "bridge",
-      arrival: { network: "eth-mainnet", transactionHash: bought.hash },
+      arrival: { network: "eth-mainnet", transactionHash: bought.transactionHash },
     });
   });
 

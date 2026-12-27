@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import TokenLotsTable from "~/components/holdingPeriod/TokenLotsTable.vue";
-import { lotExplorerLink, viewTokens } from "~/components/holdingPeriod/holdingPeriodView";
+import { viewTokens } from "~/components/holdingPeriod/holdingPeriodView";
 import { buildDemoLots } from "~/utils/demoLots";
 import { makeDatedLot, makeUndatedLot } from "../../../factories/lots";
 
@@ -229,7 +229,7 @@ describe("TokenLotsTable", () => {
     await wrapper.vm.$nextTick();
 
     await wrapper.setProps({
-      views: viewTokens([token("Coin", [makeDatedLot("2026-06-01", 1, 10)])], new Date()),
+      views: viewTokens([token("Coin", [makeDatedLot("2026-06-01", 1, 10)])], new Date(), null),
     });
 
     expect(wrapper.find("[role='progressbar']").attributes("aria-valuenow")).toBe("57");
@@ -242,7 +242,7 @@ describe("TokenLotsTable", () => {
     const second = token("Second", [makeDatedLot("2026-06-01", 1, 10)]);
     const wrapper = await mountTable([first, second]);
 
-    await wrapper.setProps({ views: viewTokens([second, first], new Date()).reverse() });
+    await wrapper.setProps({ views: viewTokens([second, first], new Date(), null).reverse() });
 
     expect(lotsText(wrapper)).toContain("FIRS");
     expect(wrapper.findAll("[data-testid='token-lots']")).toHaveLength(1);
@@ -326,15 +326,22 @@ describe("TokenLotsTable", () => {
   // accessible name holds the Lot's amount, Token symbol and explorer and says
   // it opens a new tab; demo Lots are no links.
   it("makes each Lot line one link to its explorer page in a new tab", async () => {
-    const lots = [makeDatedLot("2024-03-01", 2, 40, "transfer", ARRIVAL), makeUndatedLot(1, 20)];
-    const coin = token("Coin", lots);
-    const wrapper = await mountTable([coin], ADDRESS);
+    const wrapper = await mountTable(
+      [
+        token("Coin", [
+          makeDatedLot("2024-03-01", 2, 40, "transfer", ARRIVAL),
+          makeUndatedLot(1, 20),
+        ]),
+      ],
+      ADDRESS,
+    );
 
     const links = wrapper.findAll("[data-testid='token-lots'] a[href]");
 
-    expect(links.map(link => link.attributes("href"))).toEqual(
-      lots.map(lot => lotExplorerLink(lot, coin, ADDRESS)?.href),
-    );
+    expect(links.map(link => link.attributes("href"))).toEqual([
+      `https://etherscan.io/tx/${ARRIVAL.transactionHash}`,
+      `https://etherscan.io/token/0x${"coin".padStart(40, "0")}?a=${ADDRESS}`,
+    ]);
     expect(links.map(link => link.text())).toEqual([
       expect.stringMatching(/^2\.0000 COIN.*Long-term since Mar 2, 2025/s),
       expect.stringMatching(/^1\.0000 COIN.*Not explained by transfer history/s),
@@ -376,7 +383,11 @@ describe("TokenLotsTable", () => {
     try {
       await wrapper.find("a[href]").trigger("click");
 
-      expect(wrapper.find("a[href]").exists()).toBe(true);
+      expect(
+        wrapper
+          .find("button[aria-label='Hide lots of Coin on Ethereum']")
+          .attributes("aria-expanded"),
+      ).toBe("true");
     } finally {
       window.removeEventListener("click", stayOnPage);
       wrapper.unmount();
