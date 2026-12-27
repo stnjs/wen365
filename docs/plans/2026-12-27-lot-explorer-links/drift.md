@@ -9,9 +9,9 @@ path: full
 | ---- | --------- | ------- |
 | AC-1 | delivered |         |
 | AC-2 | delivered |         |
-| AC-3 | delivered |         |
+| AC-3 | amended   |         |
 | AC-4 | delivered |         |
-| AC-5 | delivered |         |
+| AC-5 | amended   |         |
 | AC-6 | delivered |         |
 | AC-7 | delivered |         |
 
@@ -27,6 +27,8 @@ path: full
 
 - @coderabbitai `app/components/holdingPeriod/LotLink.vue:7` the Lot links' focus outline was 25% opaque, below 3:1 contrast in both colour modes → `unchecked-contrast`
 - @coderabbitai `test/nuxt/components/holdingPeriod/HoldingPeriodCard.test.ts:189` the accessible-name tests here and in `TokenLotsTable.test.ts` read the link's text, which keeps parts hidden with `aria-hidden` → `test-asserts-too-little`
+- @stnjs `app/components/holdingPeriod/LotTimeline.vue:94` the timeline's marks linked nowhere, though the ask was for every Lot to open its arrival; a mark of several Lots now opens a menu of them → `plan-detail-missed`
+- @stnjs `app/components/holdingPeriod/HoldingPeriodCard.vue:94` the link icon sat after the Network on the card and after how the Lot arrived in the table, not beside the Lot's amount and dollar value → `underspecified-criterion`
 - @coderabbitai (nitpick) `CONTEXT.md:75` said a carried Lot's arrival is never on the Network it sits on, though a round trip leaves it there → `inaccurate-comment`
 
 ## Self-caught
@@ -47,4 +49,5 @@ path: full
 - `UScrollArea`'s root hides horizontal overflow, so a hover band reaching past the row needed the scroll area to reach 8 px out and the list to clip only vertically → `undocumented-tooling-quirk`
 - Tailwind's `space-y-*` puts a margin on every child but the last, so a screen-reader-only last child shifted the line above it → `undocumented-tooling-quirk`
 - the rest of a split Lot keeps its arrival only because `takeOldest` shrinks the Lot in place, which no test guarded until a break run passed → `unstated-invariant`
+- Vue's template compiler drops a space that starts an element before an interpolation, so `<span class="sr-only"> {{ symbol }}</span>` read "2.5000ETH" until the space moved into the interpolation → `undocumented-tooling-quirk`
 - break runs under the dev server leave `vite-plugin-checker`'s error overlay over the page, blocking clicks until a restart → `undocumented-tooling-quirk`
