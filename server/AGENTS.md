@@ -14,7 +14,7 @@ Three ADRs shape this directory. Read them before writing server code:
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `server/api/`       | HTTP edge. Auth, validation, build repos, call services, `toHttp` on failure.                                             |
 | `server/services/`  | Business logic and orchestration. Takes repo interfaces, never sees `H3Event`.                                            |
-| `server/repos/`     | Persistence. Supabase adapters plus in-memory adapters for tests.                                                         |
+| `server/repos/`     | Persistence. Supabase adapters, plus in-memory adapters for the services' unit tests.                                     |
 | `server/providers/` | Data provider ports and adapters: `BalanceSource`, `TransferSource`, `alchemy/`, in-memory sources, `providersFromEvent`. |
 | `server/errors/`    | `DomainError` factories, `toHttp`, `wrapUpstream`.                                                                        |
 | `server/mappers/`   | Pure functions turning Alchemy shapes into DTOs from `shared/types/`.                                                     |
@@ -47,6 +47,7 @@ export default defineEventHandler(async (event): Promise<PortfolioDto> => {
 ```
 
 - **Authenticate first.** Any user-facing route that touches a Wallet's data calls `requireOwnedAddress(event)` from `server/utils/requireOwnedAddress.ts`, which requires the Session, validates the path Address and returns it only when the Session's Wallet owns it: 401, then 400, then 403. Never copy those lines into a handler. The exception is `server/api/cron/snapshot.get.ts`, which has no Session and is guarded by the `CRON_SECRET` bearer token instead.
+- **Spend the nonce once.** `server/api/auth/verify.post.ts` records the nonce with `nonces.spend` (`NonceRepo`, Supabase's `spend_nonce` from `docs/SUPABASE_SETUP.md`) after the signature holds and before `startSession`. A `false` answer is a replay and throws `preconditionFailed`. The nonce cookie stays valid until it expires, so this record is the only thing that stops a second sign-in with it.
 - **Sign in through `startSession`.** `server/api/auth/verify.post.ts` writes the Session with `startSession(event, user)` from `server/utils/startSession.ts`, which begins a new Session so its seven-day lifetime (`runtimeConfig.session.maxAge`) counts from the sign-in. `setUserSession` alone would keep the age of the cookie a visitor already had.
 - **Validate before doing work.** Use `validateParams` / `validateQuery` / `validateBody` from `server/utils/validation.ts` with Zod schemas (shared ones live in `server/types/common.ts`). They turn a `ZodError` into a `validation` DomainError with structured `details`. Don't hand-roll `getRouterParam` + `isAddress` checks.
 - **Check required config** and throw `internal(...)` when it's missing: `providersFromEvent` does it for the Data provider's key. Never hardcode keys, and never read `alchemyApiKey` outside it.
