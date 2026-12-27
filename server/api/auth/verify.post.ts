@@ -36,7 +36,8 @@ export default defineEventHandler(async event => {
       throw preconditionFailed("Nonce not found — request a new nonce first");
     }
 
-    if (nonceExpiresAt && nonceExpiresAt < Date.now()) {
+    // A spent nonce's record lasts until this expiry, so a nonce must carry one.
+    if (!nonceExpiresAt || nonceExpiresAt < Date.now()) {
       throw preconditionFailed("Nonce has expired — request a new nonce");
     }
 
@@ -72,10 +73,15 @@ export default defineEventHandler(async event => {
       });
     }
 
+    // Spent only once the signature holds, so a forged signature cannot use up the nonce.
+    const { wallets, nonces } = reposFromEvent(event);
+    if (!(await nonces.spend(storedNonce, new Date(nonceExpiresAt)))) {
+      throw preconditionFailed("Nonce already used — request a new nonce");
+    }
+
     await startSession(event, { address: normalizedAddress, chainId: chainIdNumber });
 
     // Fire-and-forget Wallet registration. Logged but never blocking.
-    const { wallets } = reposFromEvent(event);
     wallets.getOrCreate(normalizedAddress).catch(err => {
       logError("Failed to register Wallet post-auth", {
         requestId,

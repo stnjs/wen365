@@ -140,10 +140,53 @@ BEGIN
   RETURN deleted_count;
 END;
 $$;
+
+-- ============================================
+-- SPENT SIGN-IN NONCES
+-- Each sign-in nonce that has signed a Wallet in, so a signed message and the
+-- cookie that carried its nonce sign in once. The server refuses every
+-- sign-in until this table and function exist.
+-- ============================================
+CREATE TABLE IF NOT EXISTS spent_nonces (
+  nonce TEXT PRIMARY KEY,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+-- No policies: only the server, with the service-role key, reads or writes it
+ALTER TABLE spent_nonces ENABLE ROW LEVEL SECURITY;
+
+-- Records a nonce as spent and returns TRUE, or FALSE when it already was.
+-- The primary key makes the second of two sign-ins with one nonce fail, also
+-- when both arrive at the same moment.
+CREATE OR REPLACE FUNCTION spend_nonce(nonce_value TEXT, nonce_expires_at TIMESTAMPTZ)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  recorded INTEGER;
+BEGIN
+  -- Kept an hour past expiry, so a database clock running ahead of the
+  -- server's cannot drop a record while the server still accepts its nonce.
+  DELETE FROM spent_nonces WHERE expires_at < NOW() - INTERVAL '1 hour';
+
+  INSERT INTO spent_nonces (nonce, expires_at)
+  VALUES (nonce_value, nonce_expires_at)
+  ON CONFLICT (nonce) DO NOTHING;
+
+  GET DIAGNOSTICS recorded = ROW_COUNT;
+  RETURN recorded = 1;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION spend_nonce(TEXT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION spend_nonce(TEXT, TIMESTAMPTZ) TO service_role;
 ```
 
 4. Click **Run** (or press Cmd/Ctrl + Enter)
 5. You should see "Success. No rows returned" for each statement
+
+A project set up before sign-in nonces became single use runs the **SPENT SIGN-IN NONCES** part on its own, before deploying that change: without it every sign-in answers 502. Every statement above can also run again safely.
 
 ### Option B: Using Supabase CLI (Advanced)
 
@@ -170,7 +213,7 @@ supabase db push
 Row Level Security (RLS) protects your data. For this use case, we'll use service role access (server-side only).
 
 1. Go to **Authentication** > **Policies** in the dashboard
-2. For both tables (`wallets` and `portfolio_snapshots`):
+2. For every table (`wallets`, `portfolio_snapshots` and `spent_nonces`):
    - RLS is enabled by default
    - We won't add public policies since all access is server-side with service role key
 
@@ -230,6 +273,7 @@ openssl rand -hex 32
 2. You should see:
    - `wallets` table
    - `portfolio_snapshots` table
+   - `spent_nonces` table
 
 ### Test with SQL
 

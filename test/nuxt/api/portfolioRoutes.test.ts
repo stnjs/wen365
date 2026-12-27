@@ -6,7 +6,7 @@ import { createEvent, sealSession, unsealSession } from "h3";
 import { setup, fetch, url } from "@nuxt/test-utils/e2e";
 import type { PrivateKeyAccount } from "viem/accounts";
 import { createSiweMessage } from "viem/siwe";
-import { WALLETS } from "./portfolioRoutes.plugin";
+import { UNREACHABLE_NONCE, UNRECORDABLE_NONCE, WALLETS } from "./portfolioRoutes.plugin";
 
 // Intent: the approved tracker contract, AC-6, as amended on 2026-12-24 by the
 // Lots endpoint fixes contract (AC-1 to AC-5) — GET /api/portfolio/:address/lots
@@ -16,6 +16,8 @@ import { WALLETS } from "./portfolioRoutes.plugin";
 // the Portfolio and history routes check the Session owner the same way.
 // The Session lifetime contract of 2026-12-26 adds that a Session older than
 // seven days, counted from its sign-in, reads as no Session on these routes.
+// The single-use sign-in nonce contract of 2026-12-26 adds that a signed
+// message and the cookie that carried its nonce sign in once.
 // Every case runs through the booted Nitro server: a real sign-in gives the
 // Session, and portfolioRoutes.plugin.ts answers Alchemy at the network edge.
 
@@ -36,8 +38,8 @@ await setup({
     NUXT_ALCHEMY_API_KEY: "test-key",
     NUXT_PUBLIC_REOWN_PROJECT_ID: "test-project",
     // Sign-in registers the Wallet without waiting; the plugin refuses that
-    // call, as it refuses every host but Alchemy and the one Supabase path
-    // the Portfolio and history routes read.
+    // call, as it refuses every host but Alchemy and two Supabase paths: the
+    // wallets read of the Portfolio and history routes, and spend_nonce.
     NUXT_PUBLIC_SUPABASE_URL: "http://supabase.test",
     NUXT_PUBLIC_SUPABASE_KEY: "test-anon-key",
     NUXT_SUPABASE_SECRET_KEY: "test-secret-key",
@@ -83,23 +85,45 @@ const signedInAs = (account: PrivateKeyAccount) => ({
   user: { address: account.address, chainId: 1 },
 });
 
-async function signInResponse(account: PrivateKeyAccount, cookie?: string): Promise<Response> {
-  const nonceRes = await fetch("/api/auth/nonce", { headers: cookie ? { cookie } : {} });
+interface SignedPair {
+  nonceCookie: string;
+  /** The signed sign-in message and its signature, as `/api/auth/verify` takes them. */
+  body: string;
+}
+
+async function signedBody(account: PrivateKeyAccount, nonce: string): Promise<string> {
   const server = new URL(url("/"));
   const message = createSiweMessage({
     address: account.address,
     chainId: 1,
     domain: server.host,
-    nonce: await nonceRes.text(),
+    nonce,
     uri: server.origin,
     version: "1",
     issuedAt: new Date(),
   });
+  return JSON.stringify({ message, signature: await account.signMessage({ message }) });
+}
+
+async function signedPair(account: PrivateKeyAccount, cookie?: string): Promise<SignedPair> {
+  const nonceRes = await fetch("/api/auth/nonce", { headers: cookie ? { cookie } : {} });
+  return {
+    nonceCookie: sessionCookie(nonceRes),
+    body: await signedBody(account, await nonceRes.text()),
+  };
+}
+
+function verify(body: string, cookie: string): Promise<Response> {
   return fetch("/api/auth/verify", {
     method: "POST",
-    headers: { "content-type": "application/json", cookie: sessionCookie(nonceRes) },
-    body: JSON.stringify({ message, signature: await account.signMessage({ message }) }),
+    headers: { "content-type": "application/json", cookie },
+    body,
   });
+}
+
+async function signInResponse(account: PrivateKeyAccount, cookie?: string): Promise<Response> {
+  const { nonceCookie, body } = await signedPair(account, cookie);
+  return verify(body, nonceCookie);
 }
 
 async function signIn(account: PrivateKeyAccount): Promise<string> {
@@ -207,6 +231,74 @@ describe("Session lifetime", () => {
     expect(
       (await fetch(`/api/portfolio/${WALLETS.mixed.address}`, { headers: { cookie } })).status,
     ).toBe(200);
+  });
+});
+
+describe("Sign-in nonce", () => {
+  const portfolio = (cookie: string) =>
+    fetch(`/api/portfolio/${WALLETS.mixed.address}`, { headers: { cookie } });
+
+  it("refuses a second verify of the signed message with the cookie that carried its nonce", async () => {
+    const { nonceCookie, body } = await signedPair(WALLETS.mixed);
+    expect((await verify(body, nonceCookie)).status).toBe(200);
+
+    const replay = await verify(body, nonceCookie);
+
+    expect(replay.status).toBe(400);
+    expect((await portfolio(sessionCookie(replay))).status).toBe(401);
+  });
+
+  it("refuses a second verify of the signed message with the cookie its sign-in gave", async () => {
+    const { nonceCookie, body } = await signedPair(WALLETS.mixed);
+    const first = await verify(body, nonceCookie);
+    expect(first.status).toBe(200);
+
+    const replay = await verify(body, sessionCookie(first));
+
+    expect(replay.status).toBe(400);
+    expect((await portfolio(sessionCookie(replay))).status).toBe(401);
+  });
+
+  it("signs in once when the same pair is verified twice at the same time", async () => {
+    const { nonceCookie, body } = await signedPair(WALLETS.mixed);
+
+    const answers = await Promise.all([verify(body, nonceCookie), verify(body, nonceCookie)]);
+
+    expect(answers.map(res => res.status).sort()).toEqual([200, 400]);
+  });
+
+  it("signs in again with a new nonce asked for with the signed-in cookie", async () => {
+    const cookie = await signIn(WALLETS.mixed);
+
+    const again = await signInResponse(WALLETS.mixed, cookie);
+
+    expect(again.status).toBe(200);
+    expect((await portfolio(sessionCookie(again))).status).toBe(200);
+  });
+
+  it.each([
+    ["gets an error from Supabase", UNRECORDABLE_NONCE],
+    ["cannot reach Supabase", UNREACHABLE_NONCE],
+  ])("refuses a sign-in with 502 when the call recording its nonce %s", async (_, nonce) => {
+    const nonceCookie = await sealedSession(0, {
+      nonce,
+      nonceExpiresAt: Date.now() + 5 * MINUTE_MS,
+    });
+
+    const res = await verify(await signedBody(WALLETS.mixed, nonce), nonceCookie);
+
+    expect(res.status).toBe(502);
+    expect((await portfolio(sessionCookie(res))).status).toBe(401);
+  });
+
+  it("refuses a nonce cookie with no expiry as an expired one", async () => {
+    const nonce = crypto.randomUUID().replaceAll("-", "");
+    const nonceCookie = await sealedSession(0, { nonce });
+
+    const res = await verify(await signedBody(WALLETS.mixed, nonce), nonceCookie);
+
+    expect(res.status).toBe(400);
+    expect((await portfolio(sessionCookie(res))).status).toBe(401);
   });
 });
 
