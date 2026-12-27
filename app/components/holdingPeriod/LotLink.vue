@@ -4,7 +4,7 @@
     :to="link.href"
     target="_blank"
     raw
-    class="rounded-md hover:bg-elevated/50 outline-primary/25 focus-visible:outline-3 -outline-offset-3"
+    class="rounded-md hover:bg-elevated/50 outline-primary focus-visible:outline-2 -outline-offset-2"
   >
     <slot />
     <span class="sr-only">, view {{ link.destination }}, opens in a new tab</span>
