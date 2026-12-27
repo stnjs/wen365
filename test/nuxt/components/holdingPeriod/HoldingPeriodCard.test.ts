@@ -4,6 +4,7 @@ import { flushPromises } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
 import { makeDatedLot } from "../../../factories/lots";
+import { accessibleName } from "../../accessibleName";
 
 // Intent: the dashboard card contract, AC-1 — the bar splits today's value into
 // long-term now (Long-term date today or earlier), within 90 days (1 to 90 days
@@ -186,7 +187,7 @@ describe("HoldingPeriodCard", () => {
     });
     const wrapper = await mountCard({ tokens: [token("WETH", [lot], "matic-mainnet")] });
 
-    const name = wrapper.find("[data-testid='holding-period-next-up'] a[href]").text();
+    const name = accessibleName(wrapper.find("[data-testid='holding-period-next-up'] a[href]"));
 
     expect(name).toContain("1.4000 WETH");
     expect(name).toContain("PolygonScan");

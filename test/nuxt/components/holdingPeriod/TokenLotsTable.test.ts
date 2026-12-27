@@ -4,6 +4,7 @@ import TokenLotsTable from "~/components/holdingPeriod/TokenLotsTable.vue";
 import { viewTokens } from "~/components/holdingPeriod/holdingPeriodView";
 import { buildDemoLots } from "~/utils/demoLots";
 import { makeDatedLot, makeUndatedLot } from "../../../factories/lots";
+import { accessibleName } from "../../accessibleName";
 
 // Intent: the dashboard card contract, AC-2 — the Holding period page's table
 // puts upcoming Tokens first (soonest first), then all-long-term, then those
@@ -358,7 +359,7 @@ describe("TokenLotsTable", () => {
       ADDRESS,
     );
 
-    const name = wrapper.find("[data-testid='token-lots'] a[href]").text();
+    const name = accessibleName(wrapper.find("[data-testid='token-lots'] a[href]"));
 
     expect(name).toContain("2.0000 COIN");
     expect(name).toContain("Etherscan");
