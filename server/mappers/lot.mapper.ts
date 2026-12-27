@@ -12,7 +12,7 @@ export function mapToLotDto(lot: Lot | UndatedUnits, decimals: number, tokenPric
   const amount = Number.parseFloat(formatUnits(lot.amount, decimals));
   const value = roundToTwoDecimals(amount * tokenPrice);
   if ("acquiredAt" in lot) {
-    return { acquiredAt: lot.acquiredAt, amount, value, origin: lot.origin };
+    return { acquiredAt: lot.acquiredAt, amount, value, origin: lot.origin, arrival: lot.arrival };
   }
   return { acquiredAt: null, amount, value, origin: "unknown" };
 }

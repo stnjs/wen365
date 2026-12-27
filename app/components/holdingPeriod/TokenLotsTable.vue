@@ -84,15 +84,16 @@
       </template>
 
       <template #expanded="{ row }">
-        <div class="space-y-4 py-2 md:ps-10 whitespace-normal">
-          <p v-if="row.original.token.historyTooLong" class="text-sm text-muted">
+        <div class="space-y-1 py-0.5 md:ps-10 whitespace-normal">
+          <p v-if="row.original.token.historyTooLong" class="py-1.5 text-sm text-muted">
             More than 10,000 transfers on {{ networkName(row.original.token.network) }}, so lots
             can’t be worked out.
           </p>
-          <div
+          <LotLink
             v-for="(lotView, index) in row.original.lots"
             :key="index"
-            class="space-y-1.5 animate-[slide-in-from-top-and-fade_200ms_ease-out_both] motion-reduce:animate-none"
+            :link="lotView.explorerLink"
+            class="flex flex-col gap-1.5 -mx-2 px-2 py-1.5 animate-[slide-in-from-top-and-fade_200ms_ease-out_both] motion-reduce:animate-none"
             :class="ENTRY_DELAYS[Math.min(index, ENTRY_DELAYS.length - 1)]"
           >
             <div class="flex justify-between gap-4 text-sm">
@@ -103,6 +104,7 @@
                 </span>
                 {{ " " }}
                 <span class="text-muted tabular-nums">{{ formatCurrency(lotView.lot.value) }}</span>
+                <LotLinkIcon v-if="lotView.explorerLink" class="ms-1" />
               </span>
               <span class="shrink-0 font-medium tabular-nums" :class="STATUS[lotView.status].text">
                 {{ countdownLabel(lotView.countdown) }}
@@ -129,7 +131,7 @@
               </div>
             </template>
             <p v-else class="text-xs text-muted">Not explained by transfer history</p>
-          </div>
+          </LotLink>
         </div>
       </template>
     </UTable>
@@ -147,6 +149,8 @@
 import type { Row } from "@tanstack/vue-table";
 import type { TableColumn } from "@nuxt/ui";
 import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
+import LotLink from "~/components/holdingPeriod/LotLink.vue";
+import LotLinkIcon from "~/components/holdingPeriod/LotLinkIcon.vue";
 import LotProgress from "~/components/holdingPeriod/LotProgress.vue";
 import {
   STATUS,

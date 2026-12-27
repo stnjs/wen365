@@ -5,7 +5,8 @@ import { WALLET, makeAlchemyTransfer, transfersPage } from "../../factories/alch
 
 // Intent: the approved tracker contract, AC-5 — the Alchemy adapter reads
 // arrivals and sends per Network, caps each list at 10 pages, drops repeats,
-// and maps upstream failures like the balance adapter (ADR-0004).
+// and maps upstream failures like the balance adapter (ADR-0004); and the
+// lot-explorer-links contract, AC-1 — each transfer carries its transaction hash.
 
 const mockFetch = vi.fn();
 global.$fetch = mockFetch as unknown as typeof global.$fetch;
@@ -86,12 +87,15 @@ describe("alchemy transfer source", () => {
     expect(params).not.toHaveProperty("contractAddresses");
   });
 
-  it("maps each transfer to its exact raw amount with a lowercase Token Address", async () => {
+  it("maps each transfer's fields exactly: raw amount, lowercase Token Address, transaction hash", async () => {
+    const usdcHash = `0x${"ab".repeat(32)}`;
+    const sendHash = `0x${"cd".repeat(32)}`;
     answer({
       in: [
         transfersPage([
           makeAlchemyTransfer({
-            uniqueId: "0x02:log:3",
+            uniqueId: `${usdcHash}:log:3`,
+            hash: usdcHash,
             asset: "USDC",
             category: "erc20",
             rawContract: {
@@ -104,7 +108,11 @@ describe("alchemy transfer source", () => {
       ],
       out: [
         transfersPage([
-          makeAlchemyTransfer({ from: WALLET, to: "0x00000000000000000000000000000000000000cc" }),
+          makeAlchemyTransfer({
+            from: WALLET,
+            to: "0x00000000000000000000000000000000000000cc",
+            hash: sendHash,
+          }),
         ]),
       ],
     });
@@ -119,7 +127,8 @@ describe("alchemy transfer source", () => {
       truncatedNetworks: [],
       transfers: [
         {
-          id: "in:0x02:log:3",
+          id: `in:${usdcHash}:log:3`,
+          transactionHash: usdcHash,
           network: "base-mainnet",
           tokenAddress: USDC,
           symbol: "USDC",
@@ -130,6 +139,7 @@ describe("alchemy transfer source", () => {
         },
         {
           id: "out:0x01:external",
+          transactionHash: sendHash,
           network: "base-mainnet",
           tokenAddress: null,
           symbol: "ETH",

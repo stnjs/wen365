@@ -21,22 +21,29 @@
       color="neutral"
       :ui="{ wrapper: '-mt-1 pb-5' }"
     >
-      <template #title="{ item }">
-        <div class="flex justify-between gap-3">
-          <span>{{ formatMarkDate(item.mark, true) }}</span>
-          <span class="shrink-0" :class="STATUS[item.mark.status].text">
-            {{ formatMarkDaysLeft(item.mark) }}
+      <template #wrapper="{ item }">
+        <TimelineMarkLink
+          v-slot="{ linked }"
+          :lots="item.mark.lots"
+          class="block w-[calc(100%+1rem)] -mx-2 px-2 py-1 -my-1 text-start text-sm"
+        >
+          <span class="flex justify-between gap-3 font-medium text-highlighted">
+            <span>
+              {{ formatMarkDate(item.mark, true) }}
+              <LotLinkIcon v-if="linked" />
+            </span>
+            <span class="shrink-0" :class="STATUS[item.mark.status].text">
+              {{ formatMarkDaysLeft(item.mark) }}
+            </span>
           </span>
-        </div>
-      </template>
-      <template #description="{ item }">
-        <div class="flex justify-between gap-3 text-default tabular-nums">
-          <span>{{ formatBalance(item.mark.amount) }} {{ tokenSymbol(item.mark.token) }}</span>
-          <span>{{ formatCurrency(item.mark.value) }}</span>
-        </div>
-        <div class="text-xs text-muted">
-          {{ networkName(item.mark.token.network) }}{{ lotCount(item.mark) }}
-        </div>
+          <span class="flex justify-between gap-3 text-default tabular-nums">
+            <span>{{ formatBalance(item.mark.amount) }} {{ tokenSymbol(item.mark.token) }}</span>
+            <span>{{ formatCurrency(item.mark.value) }}</span>
+          </span>
+          <span class="block text-xs text-muted">
+            {{ networkName(item.mark.token.network) }}{{ lotCount(item.mark) }}
+          </span>
+        </TimelineMarkLink>
       </template>
     </UTimeline>
 
@@ -84,13 +91,22 @@
                 flipped ? '-me-[7px]' : '-ms-[7px]',
               ]"
             />
-            <span :class="flipped && 'text-end'">
-              <span class="block font-medium text-highlighted">{{ formatMarkDate(mark) }}</span>
-              <span class="block text-xs text-muted tabular-nums">
-                {{ formatBalance(mark.amount) }} · {{ formatCurrency(mark.value)
-                }}{{ lotCount(mark) }}
+            <TimelineMarkLink
+              v-slot="{ linked }"
+              :lots="mark.lots"
+              class="-mx-1 px-1 -my-0.5 py-0.5"
+              :class="flipped ? 'text-end' : 'text-start'"
+            >
+              <span class="block font-medium text-highlighted">
+                {{ formatMarkDate(mark) }}
+                <LotLinkIcon v-if="linked" />
               </span>
-            </span>
+              <span class="block text-xs text-muted tabular-nums">
+                {{ formatBalance(mark.amount)
+                }}<span class="sr-only">{{ " " + tokenSymbol(mark.token) }}</span> ·
+                {{ formatCurrency(mark.value) }}{{ lotCount(mark) }}
+              </span>
+            </TimelineMarkLink>
           </div>
         </div>
       </template>
@@ -120,6 +136,8 @@ import {
   type PlacedMark,
   type TimelineMark,
 } from "~/components/holdingPeriod/timeline";
+import LotLinkIcon from "~/components/holdingPeriod/LotLinkIcon.vue";
+import TimelineMarkLink from "~/components/holdingPeriod/TimelineMarkLink.vue";
 import { formatBalance, formatCurrency } from "~/utils/numberFormatters";
 
 interface LotTimelineProps {
@@ -164,7 +182,7 @@ function laneHeight(lane: { placed: PlacedMark[] }): string {
 }
 
 function lotCount(mark: TimelineMark): string {
-  return mark.count > 1 ? ` · ${mark.count} lots` : "";
+  return mark.lots.length > 1 ? ` · ${mark.lots.length} lots` : "";
 }
 
 // A label as wide as "999.0000 · $99,999.99 · 12 lots", from the left edge of

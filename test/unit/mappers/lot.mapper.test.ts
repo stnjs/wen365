@@ -2,14 +2,17 @@ import { describe, it, expect } from "vitest";
 import { mapToLotDto } from "@server/mappers/lot.mapper";
 
 // Intent: the approved tracker contract, AC-6 — each Lot reaches the client
-// with its purchase time or none, decimal amount, today's value and origin.
+// with its purchase time or none, decimal amount, today's value and origin;
+// the lot-explorer-links contract, AC-1 — and a dated Lot with its arrival.
 // The approved Lots endpoint fixes contract, AC-2 — the types refuse a dated Lot
 // of unknown origin, a Lot with no date that claims one, and a too-long Token with Lots.
 
 describe("mapToLotDto", () => {
   it("turns a dated Lot's raw units into decimal units valued at today's price", () => {
+    const arrival = { network: "eth-mainnet", transactionHash: `0x${"3c".repeat(32)}` } as const;
+
     const dto = mapToLotDto(
-      { acquiredAt: "2024-01-01T00:00:00Z", amount: 1_500_000n, origin: "bridge" },
+      { acquiredAt: "2024-01-01T00:00:00Z", amount: 1_500_000n, origin: "bridge", arrival },
       6,
       2.5,
     );
@@ -19,6 +22,7 @@ describe("mapToLotDto", () => {
       amount: 1.5,
       value: 3.75,
       origin: "bridge",
+      arrival: { network: "eth-mainnet", transactionHash: `0x${"3c".repeat(32)}` },
     });
   });
 
@@ -40,17 +44,18 @@ describe("Lot types", () => {
   it("refuse the mixes the contract excludes", () => {
     const amounts = { amount: 1, value: 1 };
     const accepted: LotDto[] = [
-      { acquiredAt: "2024-01-01T00:00:00Z", origin: "bridge", ...amounts },
+      { acquiredAt: "2024-01-01T00:00:00Z", origin: "bridge", arrival: null, ...amounts },
       { acquiredAt: null, origin: "unknown", ...amounts },
     ];
     // @ts-expect-error a dated Lot arrived by transfer or bridge, never unknown
     const datedUnknown: LotDto = {
       acquiredAt: "2024-01-01T00:00:00Z",
       origin: "unknown",
+      arrival: null,
       ...amounts,
     };
     // @ts-expect-error a Lot with no date cannot claim a bridge
-    const undatedBridge: LotDto = { acquiredAt: null, origin: "bridge", ...amounts };
+    const undatedBridge: LotDto = { acquiredAt: null, origin: "bridge", arrival: null, ...amounts };
     const base = {
       network: "eth-mainnet",
       tokenAddress: null,

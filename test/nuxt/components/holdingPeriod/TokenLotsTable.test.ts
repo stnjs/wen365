@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import TokenLotsTable from "~/components/holdingPeriod/TokenLotsTable.vue";
 import { viewTokens } from "~/components/holdingPeriod/holdingPeriodView";
+import { buildDemoLots } from "~/utils/demoLots";
 import { makeDatedLot, makeUndatedLot } from "../../../factories/lots";
+import { accessibleName } from "../../accessibleName";
 
 // Intent: the dashboard card contract, AC-2 — the Holding period page's table
 // puts upcoming Tokens first (soonest first), then all-long-term, then those
@@ -95,9 +97,9 @@ function tooLongToken(name: string, tokenValue: number): TokenLotsDto {
   return { ...base(name, "arb-mainnet", 10, tokenValue), historyTooLong: true };
 }
 
-async function mountTable(tokens: TokenLotsDto[]) {
+async function mountTable(tokens: TokenLotsDto[], address: string | null = null) {
   return mountSuspended(TokenLotsTable, {
-    props: { views: viewTokens(tokens, new Date()) },
+    props: { views: viewTokens(tokens, new Date(), address) },
     global: { stubs: uiStubs },
   });
 }
@@ -111,6 +113,9 @@ function rowOf(wrapper: Table, name: string) {
   if (!row) throw new Error(`no row for ${name}`);
   return row;
 }
+
+const ADDRESS = "0x00000000000000000000000000000000000000aa";
+const ARRIVAL: LotArrival = { network: "eth-mainnet", transactionHash: `0x${"3c".repeat(32)}` };
 
 // The first row opens expanded, so a one-Token table shows that Token's Lots.
 const lotsText = (wrapper: Table) => wrapper.find("[data-testid='token-lots']").text();
@@ -225,7 +230,7 @@ describe("TokenLotsTable", () => {
     await wrapper.vm.$nextTick();
 
     await wrapper.setProps({
-      views: viewTokens([token("Coin", [makeDatedLot("2026-06-01", 1, 10)])], new Date()),
+      views: viewTokens([token("Coin", [makeDatedLot("2026-06-01", 1, 10)])], new Date(), null),
     });
 
     expect(wrapper.find("[role='progressbar']").attributes("aria-valuenow")).toBe("57");
@@ -238,7 +243,7 @@ describe("TokenLotsTable", () => {
     const second = token("Second", [makeDatedLot("2026-06-01", 1, 10)]);
     const wrapper = await mountTable([first, second]);
 
-    await wrapper.setProps({ views: viewTokens([second, first], new Date()).reverse() });
+    await wrapper.setProps({ views: viewTokens([second, first], new Date(), null).reverse() });
 
     expect(lotsText(wrapper)).toContain("FIRS");
     expect(wrapper.findAll("[data-testid='token-lots']")).toHaveLength(1);
@@ -282,6 +287,7 @@ describe("TokenLotsTable", () => {
           origin: "transfer",
           amount: 1,
           value: 10,
+          arrival: null,
         };
         const wrapper = await mountTable([token("Coin", [lot])]);
 
@@ -313,5 +319,91 @@ describe("TokenLotsTable", () => {
     expect(lotsText(wrapper)).toContain(
       "More than 10,000 transfers on Arbitrum, so lots can’t be worked out.",
     );
+  });
+
+  // Intent: the lot-explorer-links contract, AC-3 and AC-5 — outside demo mode
+  // every Lot line of an expanded Token row is one link to its Lot's explorer
+  // page, opened in a new tab, that leaves the row expanded when followed; its
+  // accessible name holds the Lot's amount, Token symbol and explorer and says
+  // it opens a new tab; demo Lots are no links.
+  it("makes each Lot line one link to its explorer page in a new tab", async () => {
+    const wrapper = await mountTable(
+      [
+        token("Coin", [
+          makeDatedLot("2024-03-01", 2, 40, "transfer", ARRIVAL),
+          makeUndatedLot(1, 20),
+        ]),
+      ],
+      ADDRESS,
+    );
+
+    const links = wrapper.findAll("[data-testid='token-lots'] a[href]");
+
+    expect(links.map(link => link.attributes("href"))).toEqual([
+      `https://etherscan.io/tx/${ARRIVAL.transactionHash}`,
+      `https://etherscan.io/token/0x${"coin".padStart(40, "0")}?a=${ADDRESS}`,
+    ]);
+    expect(links.map(link => link.text())).toEqual([
+      expect.stringMatching(/^2\.0000 COIN.*Long-term since Mar 2, 2025/s),
+      expect.stringMatching(/^1\.0000 COIN.*Not explained by transfer history/s),
+    ]);
+    for (const link of links) {
+      expect(link.attributes("target")).toBe("_blank");
+      expect(link.attributes("rel")).toContain("noopener");
+    }
+  });
+
+  it("says which Lot a Lot link opens, on which explorer, in a new tab", async () => {
+    const wrapper = await mountTable(
+      [token("Coin", [makeDatedLot("2024-03-01", 2, 40, "transfer", ARRIVAL)])],
+      ADDRESS,
+    );
+
+    const name = accessibleName(wrapper.find("[data-testid='token-lots'] a[href]"));
+
+    expect(name).toContain("2.0000 COIN");
+    expect(name).toContain("Etherscan");
+    expect(name).toContain("opens in a new tab");
+  });
+
+  it("keeps the Token row expanded when one of its Lot links is clicked", async () => {
+    const { UTable: _stubbedTable, ...stubs } = uiStubs;
+    const wrapper = await mountSuspended(TokenLotsTable, {
+      props: {
+        views: viewTokens(
+          [token("Coin", [makeDatedLot("2024-03-01", 2, 40, "transfer", ARRIVAL)])],
+          new Date(),
+          ADDRESS,
+        ),
+      },
+      global: { stubs },
+      attachTo: document.body,
+    });
+    const stayOnPage = (event: Event) => event.preventDefault();
+    window.addEventListener("click", stayOnPage);
+    try {
+      await wrapper.find("a[href]").trigger("click");
+
+      expect(
+        wrapper
+          .find("button[aria-label='Hide lots of Coin on Ethereum']")
+          .attributes("aria-expanded"),
+      ).toBe("true");
+    } finally {
+      window.removeEventListener("click", stayOnPage);
+      wrapper.unmount();
+    }
+  });
+
+  it("links no Lot in demo mode", async () => {
+    const wrapper = await mountSuspended(TokenLotsTable, {
+      props: { views: viewTokens(buildDemoLots().tokens, new Date(), null) },
+      global: { stubs: uiStubs },
+    });
+
+    const lots = wrapper.find("[data-testid='token-lots']");
+
+    expect(lots.text()).toContain("arrived by transfer");
+    expect(lots.findAll("a[href]")).toHaveLength(0);
   });
 });
