@@ -20,6 +20,8 @@ export interface Network {
   iconName: string;
   /** Used as fallback when Alchemy omits native-token metadata */
   nativeToken: TokenMetadataDto;
+  /** The Block explorer a Lot links to; its `url` has Etherscan's paths (`/tx/`, `/token/`, `/address/`). */
+  explorer: { name: string; url: string };
 }
 
 const ETH_LOGO =
@@ -42,6 +44,7 @@ export const NETWORKS = [
     shortName: "ETH",
     iconName: "i-token-branded-ethereum",
     nativeToken: ETH_NATIVE,
+    explorer: { name: "Etherscan", url: "https://etherscan.io" },
   },
   {
     alchemySlug: "base-mainnet",
@@ -52,6 +55,7 @@ export const NETWORKS = [
     shortName: "BASE",
     iconName: "i-token-branded-base",
     nativeToken: ETH_NATIVE,
+    explorer: { name: "Basescan", url: "https://basescan.org" },
   },
   {
     alchemySlug: "arb-mainnet",
@@ -62,6 +66,7 @@ export const NETWORKS = [
     shortName: "ARB",
     iconName: "i-token-branded-arbitrum-one",
     nativeToken: ETH_NATIVE,
+    explorer: { name: "Arbiscan", url: "https://arbiscan.io" },
   },
   {
     alchemySlug: "opt-mainnet",
@@ -72,6 +77,7 @@ export const NETWORKS = [
     shortName: "OP",
     iconName: "i-token-branded-optimism",
     nativeToken: ETH_NATIVE,
+    explorer: { name: "Optimistic Etherscan", url: "https://optimistic.etherscan.io" },
   },
   {
     alchemySlug: "matic-mainnet",
@@ -87,6 +93,7 @@ export const NETWORKS = [
       decimals: 18,
       logo: "https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/polygon/info/logo.png",
     },
+    explorer: { name: "PolygonScan", url: "https://polygonscan.com" },
   },
 ] as const satisfies readonly Network[];
 

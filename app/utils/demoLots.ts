@@ -50,6 +50,7 @@ function toLot(lot: DemoLot, tokenPrice: number, now: number): LotDto {
     origin: lot.origin ?? "transfer",
     amount: lot.amount,
     value,
+    arrival: null,
   };
 }
 

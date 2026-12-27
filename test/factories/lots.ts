@@ -10,7 +10,8 @@ export const makeDatedLot = (
   amount: number,
   value: number,
   origin: DatedLotOrigin = "transfer",
-): LotDto => ({ acquiredAt: localNoon(purchaseDate), origin, amount, value });
+  arrival: LotArrival | null = null,
+): LotDto => ({ acquiredAt: localNoon(purchaseDate), origin, amount, value, arrival });
 
 export const makeUndatedLot = (amount: number, value: number): LotDto => ({
   acquiredAt: null,

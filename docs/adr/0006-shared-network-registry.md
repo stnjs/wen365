@@ -19,7 +19,7 @@ Separately, the `MIN_TOKEN_VALUE_USD` floor in `portfolio.service.ts` was `0.03`
 
 ## Decision
 
-We introduce **one** registry of supported Networks at [`shared/config/networks.ts`](../../shared/config/networks.ts) — a `readonly Network[]` whose entries carry every fact we know about a chain: Alchemy slug, EIP-155 `chainId`, display and short names, Tailwind icon name, and native-token metadata.
+We introduce **one** registry of supported Networks at [`shared/config/networks.ts`](../../shared/config/networks.ts) — a `readonly Network[]` whose entries carry every fact we know about a chain: Alchemy slug, EIP-155 `chainId`, display and short names, Tailwind icon name, native-token metadata, and its Block explorer's name and address (added later, for the links from each Lot).
 
 Every other consumer derives from it:
 

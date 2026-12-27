@@ -132,6 +132,7 @@ function toTransfer(
 
   return {
     id: `${direction}:${raw.uniqueId}`,
+    transactionHash: raw.hash,
     network,
     tokenAddress: native ? null : (raw.rawContract.address?.toLowerCase() ?? null),
     symbol: raw.asset,

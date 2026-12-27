@@ -59,38 +59,53 @@
         <!-- Three rows fit the card at every width; should they not, they scroll
              inside it, so the card keeps its height. The list clips its rows'
              slide-in, so it never turns scrollable while they settle. No shadow:
-             UScrollArea checks for overflow only when the list scrolls. -->
-        <UScrollArea v-if="upcoming.length" class="min-h-0 border-t border-default">
-          <ul data-testid="holding-period-next-up" class="divide-y divide-default overflow-hidden">
+             UScrollArea checks for overflow only when the list scrolls. The
+             scroll area reaches 8 px past the list on each side, the room each
+             link's hover band needs. -->
+        <UScrollArea v-if="upcoming.length" class="min-h-0 -mx-2 px-2">
+          <ul
+            data-testid="holding-period-next-up"
+            class="border-t border-default divide-y divide-default overflow-y-clip"
+          >
             <li
               v-for="(item, index) in nextUp"
               :key="item.key"
-              class="flex items-center justify-between gap-4 py-1 animate-[slide-in-from-bottom-and-fade_300ms_ease-out_both] motion-reduce:animate-none"
+              class="animate-[slide-in-from-bottom-and-fade_300ms_ease-out_both] motion-reduce:animate-none"
               :class="ENTRY_DELAYS[index]"
             >
-              <UUser
-                :name="`${formatBalance(item.lot.amount)} ${tokenSymbol(item.token)}`"
-                :avatar="tokenAvatar(item.token)"
-                :ui="{
-                  root: 'min-w-0',
-                  wrapper: 'min-w-0',
-                  name: 'truncate tabular-nums',
-                  description: 'truncate tabular-nums',
-                }"
+              <LotLink
+                :link="item.explorerLink"
+                class="flex items-center justify-between gap-4 -mx-2 px-2 py-1"
               >
-                <template #description>
-                  <span class="text-default">{{ formatCurrency(item.lot.value) }}</span>
-                  · {{ networkName(item.token.network) }}
-                </template>
-              </UUser>
-              <div class="shrink-0 text-end tabular-nums">
-                <div class="text-sm font-medium" :class="STATUS[item.status].text">
-                  {{ formatDaysLeft(item.countdown.daysLeft) }}
+                <UUser
+                  :avatar="tokenAvatar(item.token)"
+                  :ui="{
+                    root: 'min-w-0',
+                    wrapper: 'min-w-0',
+                    name: 'flex items-center gap-1 tabular-nums',
+                    description: 'truncate tabular-nums',
+                  }"
+                >
+                  <template #name>
+                    <span class="truncate">
+                      {{ formatBalance(item.lot.amount) }} {{ tokenSymbol(item.token) }}
+                    </span>
+                    <LotLinkIcon v-if="item.explorerLink" />
+                  </template>
+                  <template #description>
+                    <span class="text-default">{{ formatCurrency(item.lot.value) }}</span>
+                    · {{ networkName(item.token.network) }}
+                  </template>
+                </UUser>
+                <div class="shrink-0 text-end tabular-nums">
+                  <div class="text-sm font-medium" :class="STATUS[item.status].text">
+                    {{ formatDaysLeft(item.countdown.daysLeft) }}
+                  </div>
+                  <div class="text-xs text-muted">
+                    {{ formatCalendarDate(item.countdown.longTermDate) }}
+                  </div>
                 </div>
-                <div class="text-xs text-muted">
-                  {{ formatCalendarDate(item.countdown.longTermDate) }}
-                </div>
-              </div>
+              </LotLink>
             </li>
           </ul>
         </UScrollArea>
@@ -111,6 +126,8 @@
 <script setup lang="ts">
 import { useLotViews } from "~/composables/useLotViews";
 import HoldingPeriodBar from "~/components/holdingPeriod/HoldingPeriodBar.vue";
+import LotLink from "~/components/holdingPeriod/LotLink.vue";
+import LotLinkIcon from "~/components/holdingPeriod/LotLinkIcon.vue";
 import LotsState from "~/components/holdingPeriod/LotsState.vue";
 import {
   STATUS,
