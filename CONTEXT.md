@@ -56,6 +56,10 @@ _Avoid_: age, holding time.
 The first calendar date on which a Lot counts as held long-term: the same date one year after purchase, plus one day, in the browser's time zone.
 _Avoid_: tax-free date, maturity date, unlock date.
 
+**Block explorer**:
+The public website of a Network's transactions (Etherscan for Ethereum, and one per other Network), named in the Network registry. Each Lot links to the explorer page where its arrival can be seen.
+_Avoid_: scanner, explorer site, Etherscan (except for Ethereum's own explorer).
+
 **Known-Token list**:
 The committed contracts of CoinGecko's top coins on each Network, written by `pnpm known-tokens`, so a held Token's transfers are also read on Networks it has left. See [ADR-0007](./docs/adr/0007-holding-period-tracker.md).
 _Avoid_: token list, allowlist, whitelist.
@@ -68,6 +72,7 @@ _Avoid_: token list, allowlist, whitelist.
 - A **Snapshot** contains a frozen list of **Tokens** at the time it was taken; a **Portfolio** contains the current list.
 - Every **Token** belongs to exactly one **Network**.
 - A **Token** in a **Portfolio** has zero or more **Lots**; each **Lot** has one **Long-term date**, unless its date is unknown.
+- A dated **Lot** names the arrival its purchase date comes from, on one **Network**, which its **Network**'s **Block explorer** shows.
 
 ## Example dialogue
 
