@@ -78,7 +78,6 @@
                 class="flex items-center justify-between gap-4 -mx-2 px-2 py-1"
               >
                 <UUser
-                  :name="`${formatBalance(item.lot.amount)} ${tokenSymbol(item.token)}`"
                   :avatar="tokenAvatar(item.token)"
                   :ui="{
                     root: 'min-w-0',
