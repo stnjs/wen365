@@ -14,6 +14,11 @@ overrides:
   js-beautify>glob: ^14.0.9
   esbuild@>=0.27.3 <0.28.1: ^0.28.2
 
+patchedDependencies:
+  vite-plugin-checker@0.14.5:
+    hash: ad8da84861fe8d91f3a6d3bedbfddbb13a79b28fa7091375c6df84ef76f098b8
+    path: patches/vite-plugin-checker@0.14.5.patch
+
 importers:
 
   .:
@@ -9899,7 +9904,7 @@ snapshots:
       unenv: 2.0.0-rc.25
       vite: 8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)
       vite-node: 6.0.0(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)
-      vite-plugin-checker: 0.14.5(eslint@9.39.5(jiti@2.7.0))(optionator@0.9.4)(typescript@5.8.3)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))(vue-tsc@3.2.9(typescript@5.8.3))
+      vite-plugin-checker: 0.14.5(patch_hash=ad8da84861fe8d91f3a6d3bedbfddbb13a79b28fa7091375c6df84ef76f098b8)(eslint@9.39.5(jiti@2.7.0))(optionator@0.9.4)(typescript@5.8.3)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))(vue-tsc@3.2.9(typescript@5.8.3))
       vue: 3.5.45(typescript@5.8.3)
       vue-bundle-renderer: 2.5.0
     optionalDependencies:
@@ -17959,7 +17964,7 @@ snapshots:
       - tsx
       - yaml
 
-  vite-plugin-checker@0.14.5(eslint@9.39.5(jiti@2.7.0))(optionator@0.9.4)(typescript@5.8.3)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))(vue-tsc@3.2.9(typescript@5.8.3)):
+  vite-plugin-checker@0.14.5(patch_hash=ad8da84861fe8d91f3a6d3bedbfddbb13a79b28fa7091375c6df84ef76f098b8)(eslint@9.39.5(jiti@2.7.0))(optionator@0.9.4)(typescript@5.8.3)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))(vue-tsc@3.2.9(typescript@5.8.3)):
     dependencies:
       '@babel/code-frame': 7.29.7
       chokidar: 5.0.0

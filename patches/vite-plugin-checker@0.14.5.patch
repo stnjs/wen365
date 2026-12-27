@@ -1,0 +1,14 @@
+diff --git a/dist/checkers/vueTsc/main.js b/dist/checkers/vueTsc/main.js
+--- a/dist/checkers/vueTsc/main.js
++++ b/dist/checkers/vueTsc/main.js
+@@ -89,8 +89,8 @@ var VueTscChecker = class extends Checker {
+ 					const args = [buildMode ? "-b" : "--noEmit"];
+ 					let projectPath = "";
+ 					if (root || tsconfigPath) projectPath = root ? path.join(root, tsconfigPath) : tsconfigPath;
+-					if (projectPath) if (buildMode) args.push(projectPath);
+-					else args.push("-p", projectPath);
++					if (projectPath) if (buildMode) args.push(`"${projectPath}"`);
++					else args.push("-p", `"${projectPath}"`);
+ 					return ["vue-tsc", args];
+ 				}
+ 				return ["vue-tsc", ["--noEmit"]];

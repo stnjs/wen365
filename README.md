@@ -88,7 +88,7 @@ docs/adr/                     Architecture Decision Records
 test/
 ├── unit/                     Pure unit tests (Node env)
 ├── nuxt/                     Component & composable tests (Nuxt env)
-└── e2e/                      Production-build checks in Google Chrome (Node env)
+└── e2e/                      Production-build checks (Node env)
 ```
 
 ### Authentication flow
@@ -166,7 +166,7 @@ There are two Vitest projects, split by what they need:
 - **`test/unit/`** — pure functions, services, repos, mappers, error helpers. Runs in plain Node, mocks at the seam (Alchemy, Supabase). Fast.
 - **`test/nuxt/`** — composables and components that need Nuxt's auto-imports, `useState`, or component mounting. Runs in `@nuxt/test-utils` env.
 
-`test/e2e/` runs with the unit project: it builds the app for production and reads it in Google Chrome, for bugs only a production bundle shows, such as a polyfill the bundler drops.
+`test/e2e/` runs with the unit project: it builds the app for production and reads it in Google Chrome, for bugs only a production bundle shows, such as a polyfill the bundler drops. It also builds a small project in a folder with a space in its name, to check that the build's type check can read it.
 
 CI runs `pnpm lint && pnpm type-check && pnpm test run` on every PR and push to `main`. See [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
 

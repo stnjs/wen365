@@ -381,7 +381,7 @@ Before committing or merging any new or changed test, walk through these in orde
 
 - `test/unit/**/*.{test,spec}.ts` — node env, pure logic. Run via `pnpm test:unit`.
 - `test/nuxt/**/*.{test,spec}.ts` — Nuxt env (auto-imports, components, composables). Run via `pnpm test:nuxt`.
-- `test/e2e/**/*.{test,spec}.ts` — node env, in the unit project. `setup({ browser: true })` builds the app for production and opens it in the installed Google Chrome (`launch: { channel: "chrome" }`; playwright-core downloads no browser). A case aborts every request outside the test server, as `walletConnect.test.ts` does.
+- `test/e2e/**/*.{test,spec}.ts` — node env, in the unit project. `setup({ browser: true })` builds the app for production and opens it in the installed Google Chrome (`launch: { channel: "chrome" }`; playwright-core downloads no browser). A case aborts every request outside the test server, as `walletConnect.test.ts` does. `buildTypeCheck.test.ts` opens no browser: it runs `nuxt build` on a small project in a temporary folder with a space in its name.
 - `test/factories/<domain>.ts` — domain-specific factories (when extracted; see §6).
 - `test/nuxt/api/**` — API route tests with `setup()` + `$fetch()` (Tier 3 area; should grow).
 
