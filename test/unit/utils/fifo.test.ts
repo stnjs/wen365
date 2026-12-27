@@ -592,6 +592,18 @@ describe("replayLots arrivals", () => {
     ]);
   });
 
+  it("names the arrival of a Lot a carry takes only part of", () => {
+    const bought = arrive(2n * ETH, "2024-01-01T00:00:00Z");
+
+    const lots = replayLots([
+      bought,
+      send(ETH, "2024-06-01T12:00:00Z"),
+      arrive(ETH, "2024-06-01T12:10:00Z", onBase),
+    ]);
+
+    expect(arrivals(lots.get(BASE_POOL))).toEqual([[ETH, arrivalOf(bought)]]);
+  });
+
   it("keeps the arrival of what a send leaves in a split Lot", () => {
     const bought = arrive(10n, "2024-01-01T00:00:00Z");
 
