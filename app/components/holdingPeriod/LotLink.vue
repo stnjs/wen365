@@ -1,11 +1,5 @@
 <template>
-  <ULink
-    v-if="link"
-    :to="link.href"
-    target="_blank"
-    raw
-    class="rounded-md hover:bg-elevated/50 outline-primary focus-visible:outline-2 -outline-offset-2"
-  >
+  <ULink v-if="link" :to="link.href" target="_blank" raw :class="LOT_LINK_CLASS">
     <slot />
     <span class="sr-only">, view {{ link.destination }}, opens in a new tab</span>
   </ULink>
@@ -15,7 +9,7 @@
 </template>
 
 <script setup lang="ts">
-import type { ExplorerLink } from "~/components/holdingPeriod/holdingPeriodView";
+import { LOT_LINK_CLASS, type ExplorerLink } from "~/components/holdingPeriod/holdingPeriodView";
 
 interface LotLinkProps {
   link: ExplorerLink | null;

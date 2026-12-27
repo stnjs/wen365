@@ -14,7 +14,8 @@ export interface TimelineMark {
   last: LotCountdown;
   amount: number;
   value: number;
-  count: number;
+  /** Soonest first. */
+  lots: UpcomingLot[];
   status: "soon" | "later";
 }
 
@@ -50,7 +51,7 @@ export function timelineMarks(lots: UpcomingLot[]): TimelineMark[] {
       mark.last = lot.countdown;
       mark.amount += lot.lot.amount;
       mark.value += lot.lot.value;
-      mark.count += 1;
+      mark.lots.push(lot);
     } else {
       marks.set(key, {
         key,
@@ -59,7 +60,7 @@ export function timelineMarks(lots: UpcomingLot[]): TimelineMark[] {
         last: lot.countdown,
         amount: lot.lot.amount,
         value: lot.lot.value,
-        count: 1,
+        lots: [lot],
         status: lot.status === "soon" ? "soon" : "later",
       });
     }

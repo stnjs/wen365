@@ -13,8 +13,8 @@ import { makeDatedLot } from "../../../factories/lots";
 // Intent: the dashboard card contract, AC-3 — the timeline's axis runs from
 // today across the next 12 months, one lane per Token and Network; Lots of one
 // Token and Network turning long-term in the same month share a mark with
-// their date range, summed amount and value and a count; marks within 90 days
-// are amber.
+// their date range, summed amount and value and their Lots, which give the
+// count; marks within 90 days are amber.
 //
 // Instants sit at local noon, so each calendar date is the one written in any
 // time zone the runner uses. Today is 25 Dec 2026.
@@ -69,7 +69,7 @@ describe("timeline", () => {
         daysLeft: formatMarkDaysLeft(mark),
         amount: mark.amount,
         value: mark.value,
-        count: mark.count,
+        lots: mark.lots.map(lot => lot.lot.amount),
       })),
     ).toEqual([
       {
@@ -78,7 +78,7 @@ describe("timeline", () => {
         daysLeft: "17–34 days left",
         amount: 1.5,
         value: 150,
-        count: 2,
+        lots: [1, 0.5],
       },
       {
         network: "base-mainnet",
@@ -86,7 +86,7 @@ describe("timeline", () => {
         daysLeft: "26 days left",
         amount: 2,
         value: 200,
-        count: 1,
+        lots: [2],
       },
       {
         network: "eth-mainnet",
@@ -94,7 +94,7 @@ describe("timeline", () => {
         daysLeft: "41 days left",
         amount: 0.25,
         value: 25,
-        count: 1,
+        lots: [0.25],
       },
     ]);
   });

@@ -23,6 +23,9 @@ export interface ExplorerLink {
   destination: string;
 }
 
+export const LOT_LINK_CLASS =
+  "rounded-md hover:bg-elevated/50 outline-primary focus-visible:outline-2 -outline-offset-2";
+
 export interface LotView {
   lot: LotDto;
   /** Null when the purchase date is unknown. */
