@@ -102,6 +102,12 @@ type Dashboard = Awaited<ReturnType<typeof mountDashboard>>;
 const tryAgain = (wrapper: Dashboard) =>
   wrapper.findAll("button").find(b => b.text() === "Try again");
 
+async function pressTryAgain(wrapper: Dashboard) {
+  const button = tryAgain(wrapper);
+  if (!button) throw new Error("No Try again button on the dashboard");
+  await button.trigger("click");
+}
+
 const NOT_LOADED = "Couldn’t load your portfolio";
 
 describe("dashboard", () => {
@@ -153,10 +159,12 @@ describe("dashboard", () => {
     portfolioAnswers(upstreamFailed);
     const wrapper = await mountDashboard();
     await vi.advanceTimersByTimeAsync(7000);
+    const reads = portfolioReads();
 
-    await tryAgain(wrapper)?.trigger("click");
+    await pressTryAgain(wrapper);
     await vi.advanceTimersByTimeAsync(1000);
 
+    expect(portfolioReads()).toBeGreaterThan(reads);
     expect(wrapper.text()).toContain(NOT_LOADED);
   });
 
@@ -167,7 +175,7 @@ describe("dashboard", () => {
     const reads = portfolioReads();
     portfolioAnswers(() => answer(200, PORTFOLIO));
 
-    await tryAgain(wrapper)?.trigger("click");
+    await pressTryAgain(wrapper);
     await flushPromises();
 
     expect(portfolioReads()).toBe(reads + 1);
