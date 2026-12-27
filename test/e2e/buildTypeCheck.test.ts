@@ -53,7 +53,7 @@ const total: number = "1";
     });
 
     const typeErrors = `${build.stdout}${build.stderr}`.match(/.*error TS\d+/g);
-    expect(typeErrors).toEqual(["app/app.vue(2,7): error TS2322"]);
+    expect(typeErrors).toEqual(["app.vue(2,7): error TS2322"]);
     expect(build.status).toBeGreaterThan(0);
   });
 });
