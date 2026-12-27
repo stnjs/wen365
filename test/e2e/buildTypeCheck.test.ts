@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe("nuxt build in a folder with a space in its name", () => {
-  it("reports only the app's own type error", { timeout: 60_000 }, () => {
+  it("fails only on the app's own type error", { timeout: 60_000 }, () => {
     writeFileSync(
       join(project, "app/app.vue"),
       `<script setup lang="ts">
@@ -49,9 +49,11 @@ const total: number = "1";
     const build = spawnSync(process.execPath, ["node_modules/nuxt/bin/nuxt.mjs", "build"], {
       cwd: project,
       encoding: "utf8",
+      timeout: 50_000,
     });
 
     const typeErrors = `${build.stdout}${build.stderr}`.match(/.*error TS\d+/g);
     expect(typeErrors).toEqual(["app/app.vue(2,7): error TS2322"]);
+    expect(build.status).toBeGreaterThan(0);
   });
 });
