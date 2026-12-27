@@ -83,19 +83,19 @@
                   :ui="{
                     root: 'min-w-0',
                     wrapper: 'min-w-0',
-                    name: 'truncate tabular-nums',
+                    name: 'flex items-center gap-1 tabular-nums',
                     description: 'truncate tabular-nums',
                   }"
                 >
+                  <template #name>
+                    <span class="truncate">
+                      {{ formatBalance(item.lot.amount) }} {{ tokenSymbol(item.token) }}
+                    </span>
+                    <LotLinkIcon v-if="item.explorerLink" />
+                  </template>
                   <template #description>
                     <span class="text-default">{{ formatCurrency(item.lot.value) }}</span>
                     · {{ networkName(item.token.network) }}
-                    <UIcon
-                      v-if="item.explorerLink"
-                      name="i-lucide-external-link"
-                      class="size-3 align-[-0.125em]"
-                      aria-hidden="true"
-                    />
                   </template>
                 </UUser>
                 <div class="shrink-0 text-end tabular-nums">
@@ -128,6 +128,7 @@
 import { useLotViews } from "~/composables/useLotViews";
 import HoldingPeriodBar from "~/components/holdingPeriod/HoldingPeriodBar.vue";
 import LotLink from "~/components/holdingPeriod/LotLink.vue";
+import LotLinkIcon from "~/components/holdingPeriod/LotLinkIcon.vue";
 import LotsState from "~/components/holdingPeriod/LotsState.vue";
 import {
   STATUS,

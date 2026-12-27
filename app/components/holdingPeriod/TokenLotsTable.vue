@@ -104,6 +104,7 @@
                 </span>
                 {{ " " }}
                 <span class="text-muted tabular-nums">{{ formatCurrency(lotView.lot.value) }}</span>
+                <LotLinkIcon v-if="lotView.explorerLink" class="ms-1" />
               </span>
               <span class="shrink-0 font-medium tabular-nums" :class="STATUS[lotView.status].text">
                 {{ countdownLabel(lotView.countdown) }}
@@ -122,12 +123,6 @@
                       ? "carried across networks"
                       : "arrived by transfer"
                   }}
-                  <UIcon
-                    v-if="lotView.explorerLink"
-                    name="i-lucide-external-link"
-                    class="size-3 align-[-0.125em]"
-                    aria-hidden="true"
-                  />
                 </span>
                 <span>
                   Long-term {{ lotView.countdown.isLongTerm ? "since" : "on" }}
@@ -135,15 +130,7 @@
                 </span>
               </div>
             </template>
-            <p v-else class="text-xs text-muted">
-              Not explained by transfer history
-              <UIcon
-                v-if="lotView.explorerLink"
-                name="i-lucide-external-link"
-                class="size-3 align-[-0.125em]"
-                aria-hidden="true"
-              />
-            </p>
+            <p v-else class="text-xs text-muted">Not explained by transfer history</p>
           </LotLink>
         </div>
       </template>
@@ -163,6 +150,7 @@ import type { Row } from "@tanstack/vue-table";
 import type { TableColumn } from "@nuxt/ui";
 import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import LotLink from "~/components/holdingPeriod/LotLink.vue";
+import LotLinkIcon from "~/components/holdingPeriod/LotLinkIcon.vue";
 import LotProgress from "~/components/holdingPeriod/LotProgress.vue";
 import {
   STATUS,
