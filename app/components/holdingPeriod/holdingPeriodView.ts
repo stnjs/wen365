@@ -5,6 +5,7 @@ import {
   type CalendarDate,
   type LotCountdown,
 } from "#shared/utils/holdingPeriod";
+import { NETWORK_BY_ID } from "#shared/config/networks";
 import { networkToNameMap } from "~/components/portfolio/AssetsTable/config";
 
 /**
@@ -16,11 +17,19 @@ export type LotStatus = "longTerm" | "soon" | "later" | "undated";
 
 export const SOON_DAYS = 90;
 
+export interface ExplorerLink {
+  href: string;
+  /** What the page shows, as in "its arrival on Etherscan". */
+  shows: string;
+}
+
 export interface LotView {
   lot: LotDto;
   /** Null when the purchase date is unknown. */
   countdown: LotCountdown | null;
   status: LotStatus;
+  /** Null in demo mode, whose Lots have no transactions and no Address. */
+  explorer: ExplorerLink | null;
 }
 
 /**
@@ -58,6 +67,36 @@ export function lotStatus(countdown: LotCountdown | null): LotStatus {
   return countdown.daysLeft <= SOON_DAYS ? "soon" : "later";
 }
 
+/**
+ * Where a Lot can be checked on a Block explorer: a dated Lot's arrival, on
+ * the Network it arrived on, which for a carried Lot is another Network; a
+ * Lot with its date unknown has no arrival, so the Address's transfers of
+ * the Token on its own Network.
+ */
+export function lotExplorerLink(
+  lot: LotDto,
+  token: TokenLotsDto,
+  address: string | null,
+): ExplorerLink | null {
+  if (lot.acquiredAt !== null) {
+    if (!lot.arrival) return null;
+    const explorer = NETWORK_BY_ID[lot.arrival.network].explorer;
+    return {
+      href: `${explorer.url}/tx/${encodeURIComponent(lot.arrival.transactionHash)}`,
+      shows: `its arrival on ${explorer.name}`,
+    };
+  }
+  if (!address) return null;
+  const explorer = NETWORK_BY_ID[token.network].explorer;
+  const holder = encodeURIComponent(address);
+  return {
+    href: token.tokenAddress
+      ? `${explorer.url}/token/${encodeURIComponent(token.tokenAddress)}?a=${holder}`
+      : `${explorer.url}/address/${holder}`,
+    shows: `your ${tokenSymbol(token)} transfers on ${explorer.name}`,
+  };
+}
+
 /** One Token on one Network; the timeline's lanes and the table's rows key on it. */
 export function tokenKey(token: TokenLotsDto): string {
   return `${token.network}:${token.tokenAddress ?? "native"}`;
@@ -68,11 +107,20 @@ export function tokenKey(token: TokenLotsDto): string {
  * undated; ties go to the larger value. Dates are read in the browser's time
  * zone.
  */
-export function viewTokens(tokens: TokenLotsDto[], now: Date): TokenView[] {
+export function viewTokens(
+  tokens: TokenLotsDto[],
+  now: Date,
+  address: string | null = null,
+): TokenView[] {
   const views = tokens.map((token): TokenView => {
     const lots = (token.historyTooLong ? [] : token.lots).map((lot): LotView => {
       const countdown = lot.acquiredAt ? lotCountdown(lot.acquiredAt, now) : null;
-      return { lot, countdown, status: lotStatus(countdown) };
+      return {
+        lot,
+        countdown,
+        status: lotStatus(countdown),
+        explorer: lotExplorerLink(lot, token, address),
+      };
     });
     const dated = lots.flatMap(l => (l.countdown ? [l.countdown] : []));
     const pending = dated

@@ -21,7 +21,11 @@ export function useLotViews(address: MaybeRef<string | null | undefined>, demo: 
   const today = computed<CalendarDate>(() => calendarDate(now.value));
 
   const views = computed<TokenView[]>(() =>
-    viewTokens(query.data.value?.tokens ?? [], new Date(`${today.value}T12:00:00`)),
+    viewTokens(
+      query.data.value?.tokens ?? [],
+      new Date(`${today.value}T12:00:00`),
+      unref(demo) ? null : (unref(address) ?? null),
+    ),
   );
   const sums = computed<StatusSums>(() => sumsByStatus(views.value));
   const upcoming = computed<UpcomingLot[]>(() => upcomingLots(views.value));
