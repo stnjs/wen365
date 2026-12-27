@@ -146,6 +146,16 @@ const events = {
   },
 };
 
+// Only on going missing: a refresh with new prices keeps the person's selection.
+watch(
+  () => props.totalValue === undefined,
+  missing => {
+    if (!missing) return;
+    clearAllSelections();
+    selectedItem.value = undefined;
+  },
+);
+
 const containerEvents = {
   click: () => {
     clearAllSelections();
