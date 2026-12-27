@@ -45,11 +45,9 @@
           }}</UBadge>
         </template>
       </template>
-      <template v-else>
+      <template v-else-if="props.totalValue !== undefined">
         <span class="text-xs text-dimmed font-light">Total Portfolio Value:</span>
-        <span class="text-default text-xl font-medium">{{
-          formatCurrency(props.totalValue || 0)
-        }}</span>
+        <span class="text-default text-xl font-medium">{{ formatCurrency(props.totalValue) }}</span>
         <UBadge color="success" variant="subtle" size="md">{{ formatPercent(100) }}</UBadge>
       </template>
     </div>
@@ -147,6 +145,16 @@ const events = {
     },
   },
 };
+
+// Only on going missing: a refresh with new prices keeps the person's selection.
+watch(
+  () => props.totalValue === undefined,
+  missing => {
+    if (!missing) return;
+    clearAllSelections();
+    selectedItem.value = undefined;
+  },
+);
 
 const containerEvents = {
   click: () => {

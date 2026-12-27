@@ -6,8 +6,11 @@
           >Total Net Worth</span
         >
         <div class="text-4xl text-default font-semibold tracking-tight mt-1 mb-2">
-          <span>{{ dollars }}</span
-          ><span v-if="cents" class="text-2xl">.{{ cents }}</span>
+          <USkeleton v-if="props.totalValue === undefined" class="h-10 w-40" />
+          <template v-else>
+            <span>{{ dollars }}</span
+            ><span v-if="cents" class="text-2xl">.{{ cents }}</span>
+          </template>
         </div>
         <div class="flex items-center gap-2">
           <UBadge

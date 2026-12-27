@@ -316,7 +316,7 @@ it("filters out tokens with zero value", () => {
 
 **Tier 4 — defer:**
 
-- Full-page tests for pure layout pages (`dashboard.vue`, `index.vue`).
+- Full-page tests for pure layout pages (`index.vue`). `dashboard.vue` decides what a failed Portfolio load shows, so `test/nuxt/pages/dashboard.test.ts` mounts it with the network under `$fetch` and the wallet's account stood in, and with the charts stubbed.
 - Browser e2e (Playwright/Cypress through real wallet flow). Defer until features stabilize and a regression class consistently escapes Tiers 1–3. The one browser case today, `test/e2e/walletConnect.test.ts`, never walks the wallet flow: it builds the app for production and reads one global in Google Chrome, because a polyfill the bundler drops shows nowhere else.
 
 **Heuristic for adding tests after a feature:**

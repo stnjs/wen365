@@ -39,8 +39,8 @@ describe("NetWorthCard", () => {
     expect(wrapper.text()).toContain(".05");
   });
 
-  it("shows a missing totalValue as $0 without cents", async () => {
-    const wrapper = await mountCard({});
+  it("shows a zero totalValue as $0 without cents", async () => {
+    const wrapper = await mountCard({ totalValue: 0 });
     expect(wrapper.text()).toContain("$0");
     expect(wrapper.text()).not.toContain("$0.");
   });

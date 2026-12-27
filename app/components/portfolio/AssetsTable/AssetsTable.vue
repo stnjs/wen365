@@ -31,6 +31,12 @@
       :on-select="onRowSelect"
       :ui="{ tr: 'data-[expanded=true]:bg-elevated/50' }"
     >
+      <!-- Without this slot the table says "No data" under its loading bar. -->
+      <template #loading>
+        <div class="space-y-3">
+          <USkeleton v-for="i in 3" :key="i" class="h-5" />
+        </div>
+      </template>
       <template #expanded="{ row }">
         <div class="py-4 space-y-3 md:hidden">
           <div class="grid grid-cols-2 gap-4 text-xs">
