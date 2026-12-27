@@ -42,18 +42,10 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <HoldingPeriodCard class="lg:col-span-2" demo />
-          <UCard class="bg-app-card border-muted">
-            <template #header>
-              <div class="flex items-center gap-2">
-                <UIcon name="i-lucide-chart-pie" class="size-3.5 text-emerald-400" />
-                <span class="font-medium">Asset Allocation</span>
-              </div>
-            </template>
-            <AssetAllocationChart
-              :data="DEMO_PORTFOLIO.tokens"
-              :total-value="DEMO_PORTFOLIO.totalValue"
-            />
-          </UCard>
+          <AssetAllocationChart
+            :data="DEMO_PORTFOLIO.tokens"
+            :total-value="DEMO_PORTFOLIO.totalValue"
+          />
         </div>
 
         <AssetsTable :tokens="DEMO_PORTFOLIO.tokens" :is-loading="false" />

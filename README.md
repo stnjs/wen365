@@ -47,12 +47,12 @@ If you're a recruiter or reviewer, the things probably worth your time are:
 | UI              | Nuxt UI 4 + Tailwind CSS 4  | Design-token-driven components with first-class dark mode      |
 | Auth            | SIWE + nuxt-auth-utils      | Decentralised wallet auth with encrypted server sessions       |
 | Wallet          | Reown AppKit + Wagmi + Viem | Multi-wallet support (MetaMask, WalletConnect, Coinbase, …)    |
-| Blockchain data | Alchemy API                 | Token balances, metadata, and prices across EVM chains         |
+| Blockchain data | Alchemy API                 | Token balances, prices and transfer history across EVM chains  |
 | Database        | Supabase (PostgreSQL)       | Wallet registry, daily portfolio snapshots and spent nonces    |
 | Validation      | Zod                         | Runtime schema validation at every API boundary                |
 | Data fetching   | TanStack Vue Query          | Declarative async state management, caching, and request dedup |
 | Visualisation   | Unovis                      | Portfolio value-over-time and allocation charts                |
-| Testing         | Vitest + @nuxt/test-utils   | Unit and Nuxt-env test suites, run in parallel projects        |
+| Testing         | Vitest + @nuxt/test-utils   | Unit, Nuxt-env and production-build test suites                |
 | Deployment      | Vercel                      | Production hosting + Cron triggers                             |
 
 ## Architecture
