@@ -74,7 +74,10 @@ export function useLastFailure(
  * state refreshes it, and the top right offers Connect wallet only when needed.
  */
 export function useRefetchOnSignIn(
-  query: Pick<UseQueryReturnType<unknown, Error>, "error" | "isSuccess" | "isFetching" | "refetch">,
+  query: Pick<
+    UseQueryReturnType<unknown, Error>,
+    "error" | "dataUpdatedAt" | "isFetching" | "refetch"
+  >,
   queryKey: QueryKey,
   address: MaybeRefOrGetter<string | null | undefined>,
 ): void {
@@ -90,15 +93,14 @@ export function useRefetchOnSignIn(
   watch(query.error, error => {
     if (signedIn.value && isRefused(error)) void refreshSession();
   });
-  watch(query.isSuccess, succeeded => {
-    if (succeeded && !signedIn.value && toValue(address)) void refreshSession();
+  watch(query.dataUpdatedAt, answeredAt => {
+    if (answeredAt && !signedIn.value && toValue(address)) void refreshSession();
   });
   // The Session's Address, not the user: each refresh of the Session state brings a
   // new user object, and a read for each would loop while the server refuses. Not
   // signedIn either: it also turns true when the wallet's Address arrives.
   const sessionAddress = () => user.value?.address;
   watch(sessionAddress, () => {
-    if (!signedIn.value) return;
     const shared = sharedQuery();
     if (query.isFetching.value && shared)
       finishedReadsAtSessionChange.set(shared, finishedReads(shared));

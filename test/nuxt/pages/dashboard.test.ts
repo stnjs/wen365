@@ -154,7 +154,9 @@ describe("dashboard", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     account.value = { address: ADDRESS, isConnected: true };
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    vi.useFakeTimers({
+      toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
   });
 
   afterEach(() => {
@@ -199,6 +201,7 @@ describe("dashboard", () => {
   });
 
   it("keeps the message up while Try again reads", async () => {
+    signIn();
     portfolioAnswers(upstreamFailed);
     const wrapper = await mountDashboard();
     await vi.advanceTimersByTimeAsync(7000);
@@ -312,6 +315,21 @@ describe("dashboard", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("$9,432");
+    expect(connectWallet(wrapper)).toHaveLength(0);
+  });
+
+  // Intent: a bug fix. A failed look at the Session reads as signed out, and the
+  // button then stayed up over every later answer.
+  it("shows the account menu again at the next answered read when the Session could not be looked up", async () => {
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+    const wrapper = await mountDashboard();
+    expect(connectWallet(wrapper)).toHaveLength(1);
+    server.session = sessionFor(ADDRESS);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
     expect(connectWallet(wrapper)).toHaveLength(0);
   });
 
