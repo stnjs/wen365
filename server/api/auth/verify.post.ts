@@ -1,5 +1,5 @@
 import type { Address } from "viem";
-import { createPublicClient, http, getAddress } from "viem";
+import { createPublicClient, custom, http, getAddress } from "viem";
 import {
   internal,
   normalizeUpstreamError,
@@ -15,6 +15,9 @@ import { validateBody } from "@server/utils/validation";
 import { VerifyBodySchema } from "@server/types/auth";
 import { reposFromEvent } from "@server/repos";
 import { NETWORK_BY_CHAIN_ID } from "#shared/config/networks";
+
+/** viem's errors carry an HTTP status or a JSON-RPC code, depending on where the RPC failed. */
+type RpcError = Error & { details?: string; status?: number; code?: number };
 
 export default defineEventHandler(async event => {
   const requestId = crypto.randomUUID();
@@ -64,24 +67,27 @@ export default defineEventHandler(async event => {
 
     // viem answers "not valid" when the RPC fails too, so a failure is noted here.
     let rpcFailure: unknown;
+    const rpc = http(
+      `https://rpc.walletconnect.org/v1/?chainId=eip155:${chainIdNumber}&projectId=${projectId}`,
+    )({});
     const publicClient = createPublicClient({
       // viem would otherwise fetch any URL a wallet's contract names (EIP-3668).
       ccipRead: false,
-      transport: http(
-        `https://rpc.walletconnect.org/v1/?chainId=eip155:${chainIdNumber}&projectId=${projectId}`,
+      transport: custom(
         {
-          onFetchRequest: () => {
-            rpcFailure = "no answer";
-          },
-          // The RPC also reports its own errors with HTTP 200. A revert is the contract's refusal.
-          onFetchResponse: async response => {
-            const { error } = response.ok
-              ? await response.clone().json()
-              : { error: { code: response.status } };
-            const answered = !error || /revert/i.test(error.message);
-            rpcFailure = answered ? undefined : { statusCode: error.code };
+          async request(args) {
+            try {
+              return await rpc.request(args);
+            } catch (err) {
+              const { name, details, status, code } = err as RpcError;
+              // A revert is the contract's refusal, not a failure.
+              if (!/revert/i.test(details ?? "")) rpcFailure = { name, statusCode: status ?? code };
+              throw err;
+            }
           },
         },
+        // `rpc` has already retried.
+        { retryCount: 0 },
       ),
     });
 
