@@ -64,13 +64,15 @@ The test for "is this an exception": _would changing the assertion break a real 
 
 ```ts
 // ✅ Stubbing OK — Token has its own test in test/nuxt/components/portfolio/AssetsTable/Token.test.ts
+// The key is the component's auto-import name, folders included; a plain `Token` matches nothing.
 const stubs = {
-  Token: {
-    template: '<tr data-testid="row" :data-symbol="token.tokenMetadata.symbol" />',
-    props: ["token"],
+  PortfolioAssetsTableToken: {
+    props: ["tokenMetadata"],
+    template: '<span data-testid="symbol">{{ tokenMetadata.symbol }}</span>',
   },
+  UTooltip: true, // the real one throws without the provider UApp supplies
 };
-mountSuspended(AssetsTable, { props: { tokens }, global: { stubs } });
+mountSuspended(AssetsTable, { props: { tokens, isLoading: false }, global: { stubs } });
 ```
 
 If the child has no test of its own, **don't stub it** — that would mean the child's behavior is unverified anywhere.
