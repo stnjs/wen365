@@ -19,14 +19,15 @@ import {
 } from "viem";
 import { toCoinbaseSmartAccount } from "viem/account-abstraction";
 import { privateKeyToAccount } from "viem/accounts";
-import { arbitrum, base, baseSepolia, mainnet, optimism } from "viem/chains";
+import { arbitrum, base, baseSepolia, mainnet, optimism, polygon } from "viem/chains";
 
 /**
  * WalletConnect's RPC for portfolioRoutes.plugin.ts, with the answers the real
  * one gave on 2026-12-28 to a bare chain number, an accepted signature, a
- * refused one and an authorization sent without an address to call. It is down
- * for Optimism, limits its requests for Arbitrum, and never answers for a wallet
- * it does not know, since an ordinary wallet's sign-in must not wait for it.
+ * refused one, an authorization sent without an address to call and a request it
+ * cannot read. The last is its only answer for Polygon. It is down for Optimism,
+ * limits its requests for Arbitrum, and never answers for a wallet it does not
+ * know, since an ordinary wallet's sign-in must not wait for it.
  */
 
 const owner = privateKeyToAccount(`0x${"5".padStart(64, "0")}`);
@@ -150,6 +151,10 @@ export async function walletConnectRpcAnswer(
   }
   if (chainId === `eip155:${optimism.id}`) return new Response("down", { status: 503 });
   if (chainId === `eip155:${arbitrum.id}`) return new Response("slow down", { status: 429 });
+  if (chainId === `eip155:${polygon.id}`) {
+    const error = { code: -32602, message: "Invalid params" };
+    return Response.json({ jsonrpc: "2.0", id: body.id, error });
+  }
   const [call] = body.params as [Call | string];
   const answer =
     typeof call === "string" || call.to || call.authorizationList

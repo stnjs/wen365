@@ -73,8 +73,13 @@ export default defineEventHandler(async event => {
           onFetchRequest: () => {
             rpcFailure = "no answer";
           },
-          onFetchResponse: ({ ok, status }) => {
-            rpcFailure = ok ? undefined : { statusCode: status };
+          // The RPC also reports its own errors with HTTP 200. A revert is the contract's refusal.
+          onFetchResponse: async response => {
+            const { error } = response.ok
+              ? await response.clone().json()
+              : { error: { code: response.status } };
+            const answered = !error || /revert/i.test(error.message);
+            rpcFailure = answered ? undefined : { statusCode: error.code };
           },
         },
       ),

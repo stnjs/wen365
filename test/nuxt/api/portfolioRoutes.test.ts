@@ -6,7 +6,7 @@ import { createEvent, sealSession, unsealSession } from "h3";
 import { setup, fetch, url } from "@nuxt/test-utils/e2e";
 import type { Address, Hex } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
-import { arbitrum, base, baseSepolia, mainnet, optimism } from "viem/chains";
+import { arbitrum, base, baseSepolia, mainnet, optimism, polygon } from "viem/chains";
 import { createSiweMessage } from "viem/siwe";
 import { UNREACHABLE_NONCE, UNRECORDABLE_NONCE, WALLETS } from "./portfolioRoutes.plugin";
 import { contractWalletOn, delegatedWalletOn } from "./walletConnectRpc";
@@ -374,8 +374,8 @@ describe("Smart contract wallet sign-in", () => {
 
   it.each([
     [502, "is down", optimism, contractWalletOn],
-    // An error left to escape would answer 500, and log the signature its message holds.
-    [502, "is down and viem throws", optimism, delegatedWalletOn],
+    [502, "is down and viem throws instead of answering", optimism, delegatedWalletOn],
+    [502, "reports an error of its own with HTTP 200", polygon, contractWalletOn],
     [503, "limits our requests", arbitrum, contractWalletOn],
   ])("answers %i when the RPC %s", async (status, _, chain, walletOn) => {
     const wallet = await walletOn(chain);
