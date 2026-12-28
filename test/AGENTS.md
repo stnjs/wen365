@@ -70,6 +70,7 @@ const stubs = {
     props: ["tokenMetadata"],
     template: '<span data-testid="symbol">{{ tokenMetadata.symbol }}</span>',
   },
+  UTooltip: true, // the real one throws without the provider UApp supplies
 };
 mountSuspended(AssetsTable, { props: { tokens, isLoading: false }, global: { stubs } });
 ```
