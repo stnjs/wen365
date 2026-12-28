@@ -30,9 +30,16 @@ describe("authUtils", () => {
       expect(isValidSignatureFormat(invalidSignature)).toBe(false);
     });
 
-    it("should reject signature with wrong length (too long)", () => {
+    it("rejects a signature that ends in half a byte", () => {
       const invalidSignature = "0x" + "a".repeat(131);
       expect(isValidSignatureFormat(invalidSignature)).toBe(false);
+    });
+
+    // Intent: smart contract wallets send signatures longer than 65 bytes, and
+    // accepting them must not let one request send any amount on to the RPC.
+    it("accepts a signature of 8192 bytes at most", () => {
+      expect(isValidSignatureFormat("0x" + "ab".repeat(8192))).toBe(true);
+      expect(isValidSignatureFormat("0x" + "ab".repeat(8193))).toBe(false);
     });
 
     it("should reject signature with non-hex characters", () => {

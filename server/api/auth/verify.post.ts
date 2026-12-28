@@ -56,7 +56,7 @@ export default defineEventHandler(async event => {
 
     const publicClient = createPublicClient({
       transport: http(
-        `https://rpc.walletconnect.org/v1/?chainId=${chainIdNumber}&projectId=${projectId}`,
+        `https://rpc.walletconnect.org/v1/?chainId=eip155:${chainIdNumber}&projectId=${projectId}`,
         { timeout: REQUEST_TIMEOUT_MS },
       ),
     });

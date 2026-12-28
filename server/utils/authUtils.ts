@@ -2,15 +2,15 @@ import { SiweMessage } from "siwe";
 import { preconditionFailed, validation } from "@server/errors";
 
 /**
- * Validates signature format
- * @param signature - Signature to validate
- * @returns True if signature format is valid
+ * Whole bytes of hex: 65 from an ordinary wallet, more from a smart contract
+ * wallet. The upper limit bounds what one request makes the server send on;
+ * WalletConnect's RPC refuses a request over 16 KB, which 8192 bytes of hex fill.
  */
 export function isValidSignatureFormat(signature: string): boolean {
   if (!signature || typeof signature !== "string") {
     return false;
   }
-  return /^0x[a-fA-F0-9]{130}$/.test(signature);
+  return /^0x(?:[a-fA-F0-9]{2}){65,8192}$/.test(signature);
 }
 
 /**
