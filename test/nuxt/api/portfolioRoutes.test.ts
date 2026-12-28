@@ -6,10 +6,10 @@ import { createEvent, sealSession, unsealSession } from "h3";
 import { setup, fetch, url } from "@nuxt/test-utils/e2e";
 import type { Address, Hex } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
-import { base, baseSepolia, optimism } from "viem/chains";
+import { arbitrum, base, baseSepolia, mainnet, optimism } from "viem/chains";
 import { createSiweMessage } from "viem/siwe";
 import { UNREACHABLE_NONCE, UNRECORDABLE_NONCE, WALLETS } from "./portfolioRoutes.plugin";
-import { contractWalletOn, lookupWallet } from "./walletConnectRpc";
+import { contractWalletOn, delegatedWalletOn } from "./walletConnectRpc";
 
 // Intent: the approved tracker contract, AC-6, as amended on 2026-12-24 by the
 // Lots endpoint fixes contract (AC-1 to AC-5) — GET /api/portfolio/:address/lots
@@ -353,21 +353,37 @@ describe("Smart contract wallet sign-in", () => {
   });
 
   it("refuses with 401 a signature its contract accepts only once the server asks a URL it names", async () => {
-    const { nonceCookie, body } = await signedPair(lookupWallet, undefined, base.id);
+    const wallet = delegatedWalletOn(base);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, base.id);
 
     const res = await verify(body, nonceCookie);
 
     expect(res.status).toBe(401);
-    expect(await session(res)).not.toContain(lookupWallet.address);
+    expect(await session(res)).not.toContain(wallet.address);
   });
 
-  it("answers 502 when the RPC is down", async () => {
-    const wallet = await contractWalletOn(optimism);
-    const { nonceCookie, body } = await signedPair(wallet, undefined, optimism.id);
+  it("gives a Session to an ordinary wallet running a contract that is not on chain yet", async () => {
+    const wallet = delegatedWalletOn(mainnet);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, mainnet.id);
 
     const res = await verify(body, nonceCookie);
 
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(200);
+    expect(await session(res)).toContain(wallet.address);
+  });
+
+  it.each([
+    [502, "is down", optimism, contractWalletOn],
+    // An error left to escape would answer 500, and log the signature its message holds.
+    [502, "is down and viem throws", optimism, delegatedWalletOn],
+    [503, "limits our requests", arbitrum, contractWalletOn],
+  ])("answers %i when the RPC %s", async (status, _, chain, walletOn) => {
+    const wallet = await walletOn(chain);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, chain.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(status);
     expect(await session(res)).not.toContain(wallet.address);
   });
 });

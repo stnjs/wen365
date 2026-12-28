@@ -5,11 +5,13 @@ import {
   decodeDeployData,
   encodeAbiParameters,
   encodeErrorResult,
+  encodeFunctionResult,
   erc6492SignatureValidatorAbi,
   erc6492SignatureValidatorByteCode,
+  multicall3Abi,
   numberToHex,
+  offchainLookupAbiItem,
   pad,
-  parseAbi,
   parseAbiParameters,
   size,
   type Chain,
@@ -17,13 +19,14 @@ import {
 } from "viem";
 import { toCoinbaseSmartAccount } from "viem/account-abstraction";
 import { privateKeyToAccount } from "viem/accounts";
-import { base, baseSepolia, optimism } from "viem/chains";
+import { arbitrum, base, baseSepolia, mainnet, optimism } from "viem/chains";
 
 /**
  * WalletConnect's RPC for portfolioRoutes.plugin.ts, with the answers the real
- * one gave on 2026-12-28 to a bare chain number, an accepted signature and a
- * refused one. It is down for Optimism, and it never answers for a wallet it
- * does not know, since an ordinary wallet's sign-in must not wait for it.
+ * one gave on 2026-12-28 to a bare chain number, an accepted signature, a
+ * refused one and an authorization sent without an address to call. It is down
+ * for Optimism, limits its requests for Arbitrum, and never answers for a wallet
+ * it does not know, since an ordinary wallet's sign-in must not wait for it.
  */
 
 const owner = privateKeyToAccount(`0x${"5".padStart(64, "0")}`);
@@ -41,21 +44,24 @@ export const contractWalletOn = (chain: Chain) =>
     version: "1.1",
   });
 
-const LOOKUP_CONTRACT = "0x0000000000000000000000000000000000000007";
+/** The contract `delegatedWalletOn` runs. */
+const DELEGATE = "0x0000000000000000000000000000000000000007";
 export const LOOKUP_HOST = "lookup.test";
 /** Selector of ERC-1271's `isValidSignature`, which is also its answer for yes. */
 const IS_VALID_SIGNATURE = "0x1626ba7e";
+const YES = pad(IS_VALID_SIGNATURE, { dir: "right", size: 32 });
 
 /**
- * An ordinary wallet running a contract (EIP-7702) that wants LOOKUP_HOST asked
- * before it accepts any signature (EIP-3668). It signs in ERC-8010 form.
+ * An ordinary wallet running a contract (EIP-7702), signing in ERC-8010 form.
+ * Base has the contract on chain, and there it wants LOOKUP_HOST asked before
+ * it accepts any signature (EIP-3668). Ethereum does not have it on chain yet.
  */
-export const lookupWallet = {
+export const delegatedWalletOn = (chain: Chain) => ({
   address: owner.address,
   async signMessage({ message }: { message: string }): Promise<Hex> {
     const { r, s, yParity } = await owner.signAuthorization({
-      address: LOOKUP_CONTRACT,
-      chainId: base.id,
+      address: DELEGATE,
+      chainId: chain.id,
       nonce: 0,
     });
     const suffix = encodeAbiParameters(
@@ -64,8 +70,8 @@ export const lookupWallet = {
       ),
       [
         {
-          chainId: BigInt(base.id),
-          delegation: LOOKUP_CONTRACT,
+          chainId: BigInt(chain.id),
+          delegation: DELEGATE,
           nonce: BigInt(0),
           yParity: yParity ?? 0,
           r: BigInt(r),
@@ -82,17 +88,34 @@ export const lookupWallet = {
       `0x${"8010".repeat(16)}`,
     ]);
   },
-};
+});
 
-function lookupWalletAnswer(method: unknown, data: Hex): object {
-  if (method === "eth_getCode") return { result: concat(["0xef0100", LOOKUP_CONTRACT]) };
-  if (!data.startsWith(IS_VALID_SIGNATURE)) {
-    return { result: pad(IS_VALID_SIGNATURE, { dir: "right", size: 32 }) };
+interface Call {
+  to?: string;
+  data: Hex;
+  authorizationList?: unknown[];
+}
+
+function delegatedWalletAnswer(chainId: string, call: Call | string): object {
+  if (typeof call === "string") {
+    // The code of the wallet's address, asked by eth_getCode.
+    return { result: chainId === `eip155:${mainnet.id}` ? "0x" : concat(["0xef0100", DELEGATE]) };
   }
+  if (call.authorizationList) {
+    if (!call.to) {
+      const message = "EIP-7702 transaction cannot be used to create contract";
+      return { error: { code: -32000, message } };
+    }
+    const result = encodeFunctionResult({
+      abi: multicall3Abi,
+      functionName: "aggregate3",
+      result: [{ success: true, returnData: YES }],
+    });
+    return { result };
+  }
+  if (!call.data.startsWith(IS_VALID_SIGNATURE)) return { result: YES };
   const lookup = encodeErrorResult({
-    abi: parseAbi([
-      "error OffchainLookup(address sender, string[] urls, bytes callData, bytes4 callback, bytes extraData)",
-    ]),
+    abi: [offchainLookupAbiItem],
     args: [owner.address, [`http://${LOOKUP_HOST}/`], "0x", "0x00000001", "0x"],
   });
   return { error: { code: 3, message: "execution reverted", data: lookup } };
@@ -126,10 +149,11 @@ export async function walletConnectRpcAnswer(
     );
   }
   if (chainId === `eip155:${optimism.id}`) return new Response("down", { status: 503 });
-  const [call] = body.params as [string | { to?: string; data: Hex }];
+  if (chainId === `eip155:${arbitrum.id}`) return new Response("slow down", { status: 429 });
+  const [call] = body.params as [Call | string];
   const answer =
-    typeof call === "string" || call.to
-      ? lookupWalletAnswer(body.method, typeof call === "string" ? "0x" : call.data)
+    typeof call === "string" || call.to || call.authorizationList
+      ? delegatedWalletAnswer(chainId, call)
       : await contractWalletAnswer(chainId, call.data);
   return Response.json({ jsonrpc: "2.0", id: body.id, ...answer });
 }

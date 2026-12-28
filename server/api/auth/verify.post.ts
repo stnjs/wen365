@@ -2,9 +2,9 @@ import type { Address } from "viem";
 import { createPublicClient, http, getAddress } from "viem";
 import {
   internal,
+  normalizeUpstreamError,
   preconditionFailed,
   unauthorized,
-  upstreamFailed,
   validation,
   toHttp,
 } from "@server/errors";
@@ -15,8 +15,6 @@ import { validateBody } from "@server/utils/validation";
 import { VerifyBodySchema } from "@server/types/auth";
 import { reposFromEvent } from "@server/repos";
 import { NETWORK_BY_CHAIN_ID } from "#shared/config/networks";
-
-const REQUEST_TIMEOUT_MS = 60000;
 
 export default defineEventHandler(async event => {
   const requestId = crypto.randomUUID();
@@ -65,19 +63,18 @@ export default defineEventHandler(async event => {
     }
 
     // viem answers "not valid" when the RPC fails too, so a failure is noted here.
-    let rpcFailure: string | undefined;
+    let rpcFailure: unknown;
     const publicClient = createPublicClient({
       // viem would otherwise fetch any URL a wallet's contract names (EIP-3668).
       ccipRead: false,
       transport: http(
         `https://rpc.walletconnect.org/v1/?chainId=eip155:${chainIdNumber}&projectId=${projectId}`,
         {
-          timeout: REQUEST_TIMEOUT_MS,
           onFetchRequest: () => {
             rpcFailure = "no answer";
           },
           onFetchResponse: ({ ok, status }) => {
-            rpcFailure = ok ? undefined : `HTTP ${status}`;
+            rpcFailure = ok ? undefined : { statusCode: status };
           },
         },
       ),
@@ -90,12 +87,15 @@ export default defineEventHandler(async event => {
         signature: signature as `0x${string}`,
         // Recovers an ordinary wallet's signer here first; asks the RPC only when that fails.
         mode: "eoa",
+        // Multicall3, which has this address on every supported Network. Without it viem's
+        // check of an ERC-8010 signature is one that Ethereum, Arbitrum and Polygon refuse.
+        multicallAddress: "0xcA11bde05977b3631167028862bE2a173976CA11",
       })
       // viem's error message can hold the signature, which must not be logged.
       .catch(() => false);
 
     if (!isValid && rpcFailure) {
-      throw upstreamFailed("walletconnect", { cause: rpcFailure });
+      throw normalizeUpstreamError("walletconnect", rpcFailure);
     }
 
     if (!isValid) {
