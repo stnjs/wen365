@@ -31,6 +31,38 @@ const finishedReads = (query: Query): number =>
   query.state.dataUpdateCount + query.state.errorUpdateCount;
 
 /**
+ * A query's last failure, until a read succeeds or the Address changes; the query
+ * itself forgets it when it reads again without data. A refusal goes sooner: it is
+ * null while a read is under way with a Session, which the server can answer.
+ */
+export function useLastFailure(
+  query: Pick<UseQueryReturnType<unknown, Error>, "error" | "isSuccess" | "isFetching">,
+  address: MaybeRefOrGetter<string | null | undefined>,
+): ComputedRef<Error | null> {
+  const signedIn = useSignedIn(address);
+  const lastError = shallowRef<Error | null>(null);
+
+  watch(
+    [query.error, query.isSuccess],
+    ([error, succeeded]) => {
+      if (error || succeeded) lastError.value = error;
+    },
+    { immediate: true },
+  );
+  watch(
+    () => toValue(address),
+    () => {
+      lastError.value = null;
+    },
+  );
+
+  return computed<Error | null>(() => {
+    const readsWithSession = signedIn.value && query.isFetching.value;
+    return readsWithSession && isRefused(lastError.value) ? null : lastError.value;
+  });
+}
+
+/**
  * AppKit's sign-in refreshes the Session state when it succeeds; a read refused
  * for want of a Session then has a Session to try with. A read still under way
  * at that moment went out without it, so its refusal, when it comes, earns the
@@ -42,10 +74,7 @@ const finishedReads = (query: Query): number =>
  * state refreshes it, and the top right offers Connect wallet only when needed.
  */
 export function useRefetchOnSignIn(
-  query: Pick<
-    UseQueryReturnType<unknown, Error>,
-    "error" | "dataUpdatedAt" | "isFetching" | "refetch"
-  >,
+  query: Pick<UseQueryReturnType<unknown, Error>, "error" | "isSuccess" | "isFetching" | "refetch">,
   queryKey: QueryKey,
   address: MaybeRefOrGetter<string | null | undefined>,
 ): void {
@@ -61,8 +90,8 @@ export function useRefetchOnSignIn(
   watch(query.error, error => {
     if (signedIn.value && isRefused(error)) void refreshSession();
   });
-  watch(query.dataUpdatedAt, () => {
-    if (!signedIn.value && toValue(address)) void refreshSession();
+  watch(query.isSuccess, succeeded => {
+    if (succeeded && !signedIn.value && toValue(address)) void refreshSession();
   });
   // The Session's Address, not the user: each refresh of the Session state brings a
   // new user object, and a read for each would loop while the server refuses. Not

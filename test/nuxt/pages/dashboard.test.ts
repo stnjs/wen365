@@ -315,19 +315,26 @@ describe("dashboard", () => {
     expect(connectWallet(wrapper)).toHaveLength(0);
   });
 
-  it("offers Connect wallet over a loaded Portfolio when a later refresh is refused", async () => {
+  it("replaces a loaded Portfolio too, and brings it back once the wallet has signed", async () => {
     signIn();
+    mockSignIn.mockImplementation(async () => signIn());
     portfolioAnswers(() => answer(200, PORTFOLIO));
     const wrapper = await mountDashboard();
-    expect(connectWallet(wrapper)).toHaveLength(0);
+    expect(wrapper.text()).toContain("$9,432");
     server.session = null;
     portfolioAnswers(() => refused(401));
 
     window.dispatchEvent(new Event("visibilitychange"));
     await flushPromises();
 
-    expect(connectWallet(wrapper)).toHaveLength(1);
+    expect(wrapper.text()).toContain("Your session has expired");
+    expect(wrapper.text()).not.toContain("$9,432");
+    expect(wrapper.text()).not.toContain("Last updated");
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+    await connectWallet(wrapper)[0]?.trigger("click");
+    await flushPromises();
     expect(wrapper.text()).toContain("$9,432");
+    expect(wrapper.text()).not.toContain("Your session has expired");
   });
 
   it("reads the Portfolio again once a slow sign-in brings a Session", async () => {

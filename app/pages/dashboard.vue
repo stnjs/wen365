@@ -28,7 +28,7 @@
           </template>
           <template #right>
             <div class="flex items-center gap-2">
-              <span v-if="lastUpdated" class="text-xs text-dimmed">
+              <span v-if="lastUpdated && !signInMessage" class="text-xs text-dimmed">
                 Last updated: {{ lastUpdated }}
               </span>
               <UTooltip text="Refresh Portfolio">
@@ -106,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, shallowRef, watch } from "vue";
+import { computed, onMounted } from "vue";
 import type { ButtonProps, EmptyProps } from "@nuxt/ui";
 import { usePortfolio } from "~/composables/queries/usePortfolio";
 import { useAppKitAccount } from "@reown/appkit/vue";
@@ -116,13 +116,11 @@ import PortfolioChart from "~/components/portfolio/PortfolioChart.vue";
 import NetWorthCard from "~/components/portfolio/NetWorthCard.vue";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
 import ConnectWalletPrompt from "~/components/dashboard/ConnectWalletPrompt.vue";
-import { isRefused } from "~/composables/queries/refusedReads";
+import { useLastFailure } from "~/composables/queries/refusedReads";
 import { signInPrompt } from "~/utils/signInPrompt";
 
 const accountData = useAppKitAccount();
 const address = computed<string | undefined>(() => accountData.value?.address);
-
-const signedIn = useSignedIn(address);
 
 const { isDemoMode } = useDemoMode();
 const showDemo = computed<boolean>(() => isDemoMode.value && !address.value);
@@ -130,20 +128,14 @@ const showDemo = computed<boolean>(() => isDemoMode.value && !address.value);
 const {
   data: portfolio,
   error,
+  isSuccess,
   isLoading,
   isFetching,
   refetch: refetchPortfolio,
   dataUpdatedAt,
 } = usePortfolio(address, { demo: showDemo });
 
-// A new read clears the query's error, so the last one is kept for the message.
-const lastError = shallowRef<Error | null>(null);
-watch(error, latest => {
-  if (latest) lastError.value = latest;
-});
-watch(address, () => {
-  lastError.value = null;
-});
+const lastFailure = useLastFailure({ error, isSuccess, isFetching }, address);
 
 const lastUpdated = computed<string>(() => {
   if (!dataUpdatedAt.value) return "";
@@ -164,16 +156,13 @@ const tryAgain = computed<ButtonProps>(() => ({
   onClick: () => void refetchPortfolio(),
 }));
 
-// The read after a sign-in shows the placeholders. Any other read, such as the one
-// on a return to the tab, is refused again, so the message stays up meanwhile.
-const signInMessage = computed<EmptyProps | null>(() => {
-  if (portfolio.value || (signedIn.value && isFetching.value)) return null;
-  return signInPrompt(lastError.value, "portfolio");
-});
+const signInMessage = computed<EmptyProps | null>(() =>
+  signInPrompt(lastFailure.value, "portfolio"),
+);
 
 // Try again keeps its message up while it reads.
 const failure = computed<EmptyProps | null>(() => {
-  if (portfolio.value || !lastError.value || isRefused(lastError.value)) return null;
+  if (portfolio.value || !lastFailure.value) return null;
   return {
     icon: "i-lucide-triangle-alert",
     title: "Couldn’t load your portfolio",

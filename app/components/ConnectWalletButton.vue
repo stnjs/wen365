@@ -4,6 +4,7 @@
     v-bind="$attrs"
     :disabled="isConnecting"
     :loading="isConnecting"
+    loading-auto
     :size="size"
     class="rounded-full cursor-pointer"
     :color="color"
@@ -59,6 +60,8 @@ const handleConnect = async () => {
   }
 };
 
-// A refusal in the wallet leaves the button as it was.
-const signIn = () => void siweConfig.signIn().catch(() => undefined);
+// The promise keeps the button loading until the wallet answers: a second sign-in
+// meanwhile would replace the first one's nonce, and both would fail. AppKit itself
+// shows a failed or refused signature, in its own Sign In window.
+const signIn = () => siweConfig.signIn().catch(() => undefined);
 </script>

@@ -10,13 +10,14 @@
 <script setup lang="ts">
 import type { ButtonProps, EmptyProps } from "@nuxt/ui";
 import { useNow } from "@vueuse/core";
-import { errorStatus } from "~/composables/queries/refusedReads";
+import { errorStatus, isRefused } from "~/composables/queries/refusedReads";
 import { lotsRetryAfterSeconds } from "~/composables/queries/useLots";
 import { signInPrompt } from "~/utils/signInPrompt";
 
 interface LotsStateProps {
   data: LotsDto | undefined;
-  error: unknown;
+  /** From useLastFailure, so a refusal stays while a new read is refused again. */
+  lastFailure: unknown;
   /** A read is under way, the first or one after a failure. */
   fetching: boolean;
   /** When the last read failed, in epoch milliseconds. */
@@ -25,7 +26,7 @@ interface LotsStateProps {
   card?: boolean;
 }
 
-type LotsStateKind = "loading" | "ready" | "empty" | "failed" | "rateLimited";
+type LotsStateKind = "loading" | "ready" | "empty" | "failed" | "rateLimited" | "refused";
 
 const props = defineProps<LotsStateProps>();
 const emit = defineEmits<{ retry: [] }>();
@@ -33,13 +34,14 @@ const emit = defineEmits<{ retry: [] }>();
 const now = useNow({ interval: 1000 });
 
 const kind = computed<LotsStateKind>(() => {
+  if (isRefused(props.lastFailure)) return "refused";
   if (props.data) return props.data.tokens.length ? "ready" : "empty";
-  if (props.fetching || !props.error) return "loading";
-  return errorStatus(props.error) === 429 ? "rateLimited" : "failed";
+  if (props.fetching || !props.lastFailure) return "loading";
+  return errorStatus(props.lastFailure) === 429 ? "rateLimited" : "failed";
 });
 
 const secondsToWait = computed<number>(() => {
-  const deadline = props.failedAt + lotsRetryAfterSeconds(props.error) * 1000;
+  const deadline = props.failedAt + lotsRetryAfterSeconds(props.lastFailure) * 1000;
   return Math.max(0, Math.ceil((deadline - now.value.getTime()) / 1000));
 });
 
@@ -64,7 +66,7 @@ const emptyState = computed<EmptyProps>(() => {
     }
     default:
       return (
-        signInPrompt(props.error, "lots") ?? {
+        signInPrompt(props.lastFailure, "lots") ?? {
           icon: "i-lucide-triangle-alert",
           title: "Couldn’t load your lots",
           description: "Your transfer history couldn’t be read, so no dates are shown.",

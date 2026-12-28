@@ -1,7 +1,7 @@
 <template>
   <LotsState
     :data="data"
-    :error="error"
+    :last-failure="lastFailure"
     :fetching="isFetching"
     :failed-at="errorUpdatedAt"
     card
@@ -45,7 +45,7 @@ interface HoldingPeriodPanelProps {
 
 const props = defineProps<HoldingPeriodPanelProps>();
 
-const { data, error, isFetching, errorUpdatedAt, refetch, today, views, sums, upcoming } =
+const { data, lastFailure, isFetching, errorUpdatedAt, refetch, today, views, sums, upcoming } =
   useLotViews(
     computed<string | null | undefined>(() => props.address),
     computed<boolean>(() => props.demo ?? false),

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
+import { flushPromises } from "@vue/test-utils";
 import ConnectWalletButton from "~/components/ConnectWalletButton.vue";
 
 // Intent: the top right is the one place to connect the wallet. A connected
@@ -50,5 +51,28 @@ describe("ConnectWalletButton with a connected wallet", () => {
     expect(wrapper.get("button").text()).toBe("Connect wallet");
     expect(mockSignIn).toHaveBeenCalledOnce();
     expect(mockOpen).not.toHaveBeenCalled();
+  });
+
+  // Intent: a bug fix. A second sign-in replaced the first one's nonce, so a double
+  // click made both fail.
+  it("asks for one signature when it is pressed again before the wallet answers", async () => {
+    mockSignIn.mockReturnValue(new Promise(() => {}));
+    const wrapper = await mountSuspended(ConnectWalletButton);
+
+    await wrapper.get("button").trigger("click");
+    await wrapper.get("button").trigger("click");
+
+    expect(mockSignIn).toHaveBeenCalledOnce();
+  });
+
+  it("can be pressed again after the person refused the signature", async () => {
+    mockSignIn.mockRejectedValue(new Error("The person refused the signature"));
+    const wrapper = await mountSuspended(ConnectWalletButton);
+
+    await wrapper.get("button").trigger("click");
+    await flushPromises();
+    await wrapper.get("button").trigger("click");
+
+    expect(mockSignIn).toHaveBeenCalledTimes(2);
   });
 });

@@ -12,7 +12,7 @@ import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue"
 //
 // Intent: when the Session has expired, the app offers one way to connect the
 // wallet, at the top right; a card whose read answers 401 or 403 says why it is
-// empty and offers no button.
+// empty, older Lots included, and offers no button.
 //
 // The network under the real $fetch client is the process boundary. The client
 // runs, so the card reads the status and Retry-After from the error it really throws.
@@ -58,12 +58,15 @@ function answer(status: number, body: unknown, headers: Record<string, string> =
 const refused = (status: number, headers: Record<string, string> = {}) =>
   answer(status, { statusCode: status, message: "Refused" }, headers);
 
+const mounted: { unmount: () => void }[] = [];
+
 async function mountCard() {
   const queryClient = new QueryClient();
   const wrapper = await mountSuspended(HoldingPeriodCard, {
     props: { address: ADDRESS, demo: false },
     global: { stubs: uiStubs, plugins: [[VueQueryPlugin, { queryClient }]] },
   });
+  mounted.push(wrapper);
   await flushPromises();
   return wrapper;
 }
@@ -83,6 +86,7 @@ describe("LotsState", () => {
   });
 
   afterEach(() => {
+    mounted.splice(0).forEach(wrapper => wrapper.unmount());
     vi.useRealTimers();
   });
 
@@ -155,5 +159,32 @@ describe("LotsState", () => {
 
     expect(wrapper.text()).toContain(title);
     expect(wrapper.findAll("button")).toHaveLength(0);
+  });
+
+  it("replaces loaded Lots once a later read is refused", async () => {
+    network.mockImplementation(async () => answer(200, { tokens: [] }));
+    const wrapper = await mountCard();
+    expect(wrapper.text()).toContain("No tokens yet");
+    network.mockImplementation(async () => refused(401));
+
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Your session has expired");
+    expect(wrapper.text()).not.toContain("No tokens yet");
+  });
+
+  it("keeps the message up while a return to the tab reads again without a Session", async () => {
+    network.mockImplementation(async () => refused(401));
+    const wrapper = await mountCard();
+    const reads = network.mock.calls.length;
+    network.mockReturnValue(new Promise(() => {}));
+
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(network.mock.calls.length).toBe(reads + 1);
+    expect(wrapper.text()).toContain("Your session has expired");
   });
 });
