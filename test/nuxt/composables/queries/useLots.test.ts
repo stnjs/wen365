@@ -21,6 +21,7 @@ const { network, client } = await vi.hoisted(async () => {
 mockNuxtImport("$fetch", () => client);
 
 const ADDRESS = "0x0000000000000000000000000000000000000001";
+const OTHER_ADDRESS = "0x0000000000000000000000000000000000000002";
 const LOTS_URL = `/api/portfolio/${ADDRESS}/lots`;
 
 function answer(status: number, body: unknown): Response {
@@ -36,6 +37,10 @@ function makeClient() {
   // The app's own client keeps TanStack's defaults; the Lots query must set its
   // retry and cache rules itself, so this client keeps the defaults too.
   return new QueryClient();
+}
+
+function signInAs(address: string) {
+  useUserSession().session.value = { id: "session-1", user: { address, chainId: 1 } };
 }
 
 const mounted: { unmount: () => void }[] = [];
@@ -132,7 +137,7 @@ describe("useLots", () => {
 
     const { api } = await mountConsumer(makeClient(), ADDRESS);
     await flushPromises();
-    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    signInAs(ADDRESS);
     await flushPromises();
 
     expect(network).toHaveBeenCalledTimes(2);
@@ -148,7 +153,7 @@ describe("useLots", () => {
 
     const { api } = await mountConsumer(makeClient(), ADDRESS);
     await flushPromises();
-    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    signInAs(ADDRESS);
     await flushPromises();
     answerFirstRead(refused(401));
     await flushPromises();
@@ -169,7 +174,7 @@ describe("useLots", () => {
 
     const card = await mountConsumer(queryClient, ADDRESS);
     await flushPromises();
-    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    signInAs(ADDRESS);
     await flushPromises();
     // View all before the read answers: the page joins the read, the card closes.
     const page = await mountConsumer(queryClient, ADDRESS);
@@ -194,7 +199,7 @@ describe("useLots", () => {
 
     const card = await mountConsumer(queryClient, ADDRESS);
     await flushPromises();
-    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    signInAs(ADDRESS);
     await flushPromises();
     card.wrapper.unmount();
     const page = await mountConsumer(queryClient, ADDRESS);
@@ -217,7 +222,7 @@ describe("useLots", () => {
 
     const card = await mountConsumer(queryClient, ADDRESS);
     await flushPromises();
-    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    signInAs(ADDRESS);
     await flushPromises();
     card.wrapper.unmount();
     answerFirstRead(refused(401));
@@ -236,12 +241,43 @@ describe("useLots", () => {
 
     await mountConsumer(makeClient(), ADDRESS);
     await flushPromises();
-    useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+    signInAs(ADDRESS);
     await flushPromises();
     answerFirstRead(refused(401));
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(network).toHaveBeenCalledTimes(2);
+  });
+
+  // Intent: a bug fix. AppKit signs the old wallet out when the wallet switches,
+  // and a refused read then went out again with no Session to try with.
+  it("reads nothing more after a refused read when the person signs out", async () => {
+    network.mockImplementation(async () => refused(403));
+    signInAs(OTHER_ADDRESS);
+    await mountConsumer(makeClient(), ADDRESS);
+    await flushPromises();
+
+    useUserSession().session.value = null;
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(network).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads nothing more when a read under way at sign-out is refused", async () => {
+    let answerFirstRead!: (response: Response) => void;
+    network
+      .mockImplementationOnce(() => new Promise(resolve => (answerFirstRead = resolve)))
+      .mockImplementation(async () => refused(401));
+    signInAs(OTHER_ADDRESS);
+    await mountConsumer(makeClient(), ADDRESS);
+    await flushPromises();
+
+    useUserSession().session.value = null;
+    await flushPromises();
+    answerFirstRead(refused(403));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(network).toHaveBeenCalledTimes(1);
   });
 
   it("gives up after a second read for a 5xx answer", async () => {

@@ -279,10 +279,12 @@ describe("dashboard", () => {
     const firstVisit = await mountDashboard(queryClient);
     expect(firstVisit.text()).toContain("Your session");
     firstVisit.unmount();
+    const reads = portfolioReads();
     network.mockReturnValue(new Promise(() => {}));
 
     const wrapper = await mountDashboard(queryClient);
 
+    expect(portfolioReads()).toBe(reads + 1);
     expect(wrapper.text()).toContain("Total Net Worth");
     expect(wrapper.text()).not.toContain("Your session");
     expect(wrapper.text()).not.toContain(NOT_LOADED);
@@ -298,6 +300,7 @@ describe("dashboard", () => {
     account.value = { address: OTHER_ADDRESS };
     await flushPromises();
 
+    expect(network).toHaveBeenCalledWith(`/api/portfolio/${OTHER_ADDRESS}`, expect.anything());
     expect(wrapper.text()).toContain("Total Net Worth");
     expect(wrapper.text()).not.toContain(NOT_LOADED);
   });
