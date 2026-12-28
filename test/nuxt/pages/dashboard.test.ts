@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h } from "vue";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import DashboardPage from "~/pages/dashboard.vue";
 
@@ -15,10 +15,16 @@ import DashboardPage from "~/pages/dashboard.vue";
 //
 // The Portfolio query's three retries, 1, 2 and 4 seconds apart, end a failing
 // load at 7 seconds.
-const { network, client, mockSignIn } = await vi.hoisted(async () => {
+const { network, client, mockSignIn, account } = await vi.hoisted(async () => {
   const { createFetch } = await import("ofetch");
+  const { ref } = await import("vue");
   const network = vi.fn<typeof fetch>();
-  return { network, client: createFetch({ fetch: network }), mockSignIn: vi.fn() };
+  return {
+    network,
+    client: createFetch({ fetch: network }),
+    mockSignIn: vi.fn(),
+    account: ref({ address: "" }),
+  };
 });
 mockNuxtImport("$fetch", () => client);
 vi.mock("@reown/appkit-siwe", async original => ({
@@ -27,7 +33,7 @@ vi.mock("@reown/appkit-siwe", async original => ({
 }));
 vi.mock("@reown/appkit/vue", async original => ({
   ...(await original<typeof import("@reown/appkit/vue")>()),
-  useAppKitAccount: () => ref({ address: ADDRESS }),
+  useAppKitAccount: () => account,
 }));
 // The charts draw SVG from measured sizes the test DOM does not have.
 vi.mock("@unovis/vue", () => {
@@ -50,6 +56,7 @@ vi.mock("@unovis/vue", () => {
 });
 
 const ADDRESS = "0x0000000000000000000000000000000000000001";
+const OTHER_ADDRESS = "0x0000000000000000000000000000000000000002";
 const PORTFOLIO_URL = `/api/portfolio/${ADDRESS}`;
 
 const PORTFOLIO: PortfolioDto = {
@@ -98,11 +105,13 @@ const stubs = {
   HoldingPeriodCard: { template: "<section />" },
 };
 
-async function mountDashboard() {
-  const queryClient = new QueryClient();
+const mounted: { unmount: () => void }[] = [];
+
+async function mountDashboard(queryClient = new QueryClient()) {
   const wrapper = await mountSuspended(DashboardPage, {
     global: { stubs, plugins: [[VueQueryPlugin, { queryClient }]] },
   });
+  mounted.push(wrapper);
   await flushPromises();
   return wrapper;
 }
@@ -128,10 +137,12 @@ const NOT_LOADED = "Couldn’t load your portfolio";
 describe("dashboard", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    account.value = { address: ADDRESS };
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   });
 
   afterEach(() => {
+    mounted.splice(0).forEach(wrapper => wrapper.unmount());
     useUserSession().session.value = null;
     vi.useRealTimers();
   });
@@ -259,6 +270,35 @@ describe("dashboard", () => {
     expect(portfolioReads()).toBe(reads + 1);
     expect(wrapper.text()).toContain("Total Net Worth");
     expect(wrapper.text()).not.toContain("Your session");
+    expect(wrapper.text()).not.toContain(NOT_LOADED);
+  });
+
+  it("shows no failure on a return to the dashboard while it reads again", async () => {
+    const queryClient = new QueryClient();
+    portfolioAnswers(() => refused(401));
+    const firstVisit = await mountDashboard(queryClient);
+    expect(firstVisit.text()).toContain("Your session");
+    firstVisit.unmount();
+    network.mockReturnValue(new Promise(() => {}));
+
+    const wrapper = await mountDashboard(queryClient);
+
+    expect(wrapper.text()).toContain("Total Net Worth");
+    expect(wrapper.text()).not.toContain("Your session");
+    expect(wrapper.text()).not.toContain(NOT_LOADED);
+  });
+
+  it("drops the message of one Address when the wallet switches to another", async () => {
+    portfolioAnswers(upstreamFailed);
+    const wrapper = await mountDashboard();
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(wrapper.text()).toContain(NOT_LOADED);
+    network.mockReturnValue(new Promise(() => {}));
+
+    account.value = { address: OTHER_ADDRESS };
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Total Net Worth");
     expect(wrapper.text()).not.toContain(NOT_LOADED);
   });
 });

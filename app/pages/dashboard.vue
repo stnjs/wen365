@@ -127,18 +127,16 @@ const {
   isFetching,
   refetch: refetchPortfolio,
   dataUpdatedAt,
-  errorUpdatedAt,
 } = usePortfolio(address, { demo: showDemo });
 
 // A new read clears the query's error, so the last one is kept for the message.
-const lastError = shallowRef<unknown>(null);
-watch(
-  error,
-  latest => {
-    if (latest) lastError.value = latest;
-  },
-  { immediate: true },
-);
+const lastError = shallowRef<Error | null>(null);
+watch(error, latest => {
+  if (latest) lastError.value = latest;
+});
+watch(address, () => {
+  lastError.value = null;
+});
 
 const lastUpdated = computed<string>(() => {
   if (!dataUpdatedAt.value) return "";
@@ -162,7 +160,7 @@ const tryAgain = computed<ButtonProps>(() => ({
 // Try again keeps its message up while it reads. After a refusal, a new read
 // shows the placeholders instead: it usually follows a sign-in.
 const failure = computed<EmptyProps | null>(() => {
-  if (portfolio.value || !errorUpdatedAt.value) return null;
+  if (portfolio.value || !lastError.value) return null;
   const signIn = signInPrompt(lastError.value, "portfolio");
   if (signIn) return isFetching.value ? null : signIn;
   return {
