@@ -9,17 +9,25 @@ import DashboardPage from "~/pages/dashboard.vue";
 // says the Portfolio could not be loaded and offers to try again, instead of
 // showing a $0 net worth and an empty Assets table.
 //
-// TanStack Query's default retries, 1, 2 and 4 seconds apart, end a failing
+// Intent: when the server refuses the read with 401 or 403, the dashboard says
+// the Session has expired or belongs to another wallet and offers Connect
+// wallet, as the holding-period card does, since Try again cannot succeed.
+//
+// The Portfolio query's three retries, 1, 2 and 4 seconds apart, end a failing
 // load at 7 seconds.
-const { network, client } = await vi.hoisted(async () => {
+const { network, client, mockSignIn } = await vi.hoisted(async () => {
   const { createFetch } = await import("ofetch");
   const network = vi.fn<typeof fetch>();
-  return { network, client: createFetch({ fetch: network }) };
+  return { network, client: createFetch({ fetch: network }), mockSignIn: vi.fn() };
 });
 mockNuxtImport("$fetch", () => client);
+vi.mock("@reown/appkit-siwe", async original => ({
+  ...(await original<typeof import("@reown/appkit-siwe")>()),
+  createSIWEConfig: () => ({ signIn: mockSignIn }),
+}));
 vi.mock("@reown/appkit/vue", async original => ({
   ...(await original<typeof import("@reown/appkit/vue")>()),
-  useAppKitAccount: () => ref({ address: "0x0000000000000000000000000000000000000001" }),
+  useAppKitAccount: () => ref({ address: ADDRESS }),
 }));
 // The charts draw SVG from measured sizes the test DOM does not have.
 vi.mock("@unovis/vue", () => {
@@ -41,7 +49,8 @@ vi.mock("@unovis/vue", () => {
   };
 });
 
-const PORTFOLIO_URL = "/api/portfolio/0x0000000000000000000000000000000000000001";
+const ADDRESS = "0x0000000000000000000000000000000000000001";
+const PORTFOLIO_URL = `/api/portfolio/${ADDRESS}`;
 
 const PORTFOLIO: PortfolioDto = {
   totalValue: 9432.5,
@@ -67,6 +76,7 @@ function answer(status: number, body: unknown): Response {
   });
 }
 
+const refused = (status: number) => answer(status, { statusCode: status, message: "Refused" });
 const upstreamFailed = () => answer(502, { statusCode: 502, message: "Upstream service failed" });
 
 // Every other read fails too, as in an outage.
@@ -99,13 +109,18 @@ async function mountDashboard() {
 
 type Dashboard = Awaited<ReturnType<typeof mountDashboard>>;
 
-const tryAgain = (wrapper: Dashboard) =>
-  wrapper.findAll("button").find(b => b.text() === "Try again");
+const button = (wrapper: Dashboard, label: string) =>
+  wrapper.findAll("button").find(b => b.text() === label);
+const tryAgain = (wrapper: Dashboard) => button(wrapper, "Try again");
 
 async function pressTryAgain(wrapper: Dashboard) {
   const button = tryAgain(wrapper);
   if (!button) throw new Error("No Try again button on the dashboard");
   await button.trigger("click");
+}
+
+function signIn() {
+  useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
 }
 
 const NOT_LOADED = "Couldn’t load your portfolio";
@@ -197,18 +212,53 @@ describe("dashboard", () => {
     expect(wrapper.text()).toContain("$9,432");
   });
 
+  it.each([
+    [401, "Your session has expired"],
+    [403, "Your session is for another wallet"],
+  ])("asks the wallet to sign in again after a %i answer", async (status, title) => {
+    portfolioAnswers(() => refused(status));
+    mockSignIn.mockResolvedValue({ address: ADDRESS, chainId: 1 });
+    const wrapper = await mountDashboard();
+    expect(wrapper.text()).toContain(title);
+
+    await button(wrapper, "Connect wallet")?.trigger("click");
+
+    expect(mockSignIn).toHaveBeenCalledOnce();
+  });
+
+  it.each([401, 403])("offers no Try again after a %i answer", async status => {
+    portfolioAnswers(() => refused(status));
+
+    const wrapper = await mountDashboard();
+
+    expect(wrapper.text()).toContain("Your session");
+    expect(tryAgain(wrapper)).toBeUndefined();
+  });
+
   it("reads the Portfolio again once a slow sign-in brings a Session", async () => {
-    portfolioAnswers(() => answer(401, { statusCode: 401, message: "Unauthorized" }));
+    portfolioAnswers(() => refused(401));
     const wrapper = await mountDashboard();
     await vi.advanceTimersByTimeAsync(7000);
     portfolioAnswers(() => answer(200, PORTFOLIO));
 
-    useUserSession().session.value = {
-      id: "session-1",
-      user: { address: "0x0000000000000000000000000000000000000001", chainId: 1 },
-    };
+    signIn();
     await flushPromises();
 
     expect(wrapper.text()).toContain("$9,432");
+  });
+
+  it("shows no failure while the read after sign-in is under way", async () => {
+    portfolioAnswers(() => refused(401));
+    const wrapper = await mountDashboard();
+    const reads = portfolioReads();
+    network.mockReturnValue(new Promise(() => {}));
+
+    signIn();
+    await flushPromises();
+
+    expect(portfolioReads()).toBe(reads + 1);
+    expect(wrapper.text()).toContain("Total Net Worth");
+    expect(wrapper.text()).not.toContain("Your session");
+    expect(wrapper.text()).not.toContain(NOT_LOADED);
   });
 });

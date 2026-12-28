@@ -52,20 +52,8 @@
           <div v-else class="space-y-6">
             <!-- Top Section: Net Worth & Graph -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <UCard
-                v-if="portfolioFailed"
-                class="bg-app-card border-muted"
-                :ui="{ body: 'h-full flex' }"
-              >
-                <UEmpty
-                  variant="naked"
-                  size="sm"
-                  class="flex-1"
-                  icon="i-lucide-triangle-alert"
-                  title="Couldn’t load your portfolio"
-                  description="Your balances couldn’t be read, so no values are shown."
-                  :actions="[tryAgain]"
-                />
+              <UCard v-if="failure" class="bg-app-card border-muted" :ui="{ body: 'h-full flex' }">
+                <UEmpty variant="naked" size="sm" class="flex-1" v-bind="failure" />
               </UCard>
               <NetWorthCard
                 v-else
@@ -105,7 +93,7 @@
             </div>
 
             <!-- Assets Table -->
-            <AssetsTable v-if="!portfolioFailed" :tokens="tokens" :is-loading="isLoading" />
+            <AssetsTable v-if="!failure" :tokens="tokens" :is-loading="isLoading" />
           </div>
         </div>
       </template>
@@ -114,8 +102,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, watch } from "vue";
-import type { ButtonProps } from "@nuxt/ui";
+import { computed, onMounted, shallowRef, watch } from "vue";
+import type { ButtonProps, EmptyProps } from "@nuxt/ui";
 import { usePortfolio } from "~/composables/queries/usePortfolio";
 import { useAppKitAccount } from "@reown/appkit/vue";
 import AssetsTable from "~/components/portfolio/AssetsTable/AssetsTable.vue";
@@ -124,16 +112,17 @@ import PortfolioChart from "~/components/portfolio/PortfolioChart.vue";
 import NetWorthCard from "~/components/portfolio/NetWorthCard.vue";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
 import ConnectWalletPrompt from "~/components/dashboard/ConnectWalletPrompt.vue";
+import { signInPrompt } from "~/utils/signInPrompt";
 
 const accountData = useAppKitAccount();
 const address = computed<string | undefined>(() => accountData.value?.address);
 
 const { isDemoMode } = useDemoMode();
-const { user } = useUserSession();
 const showDemo = computed<boolean>(() => isDemoMode.value && !address.value);
 
 const {
   data: portfolio,
+  error,
   isLoading,
   isFetching,
   refetch: refetchPortfolio,
@@ -141,9 +130,15 @@ const {
   errorUpdatedAt,
 } = usePortfolio(address, { demo: showDemo });
 
-// Unlike isError, errorUpdatedAt survives the refetch Try again starts, so the
-// message stays up until that read ends.
-const portfolioFailed = computed<boolean>(() => !portfolio.value && errorUpdatedAt.value > 0);
+// A new read clears the query's error, so the last one is kept for the message.
+const lastError = shallowRef<unknown>(null);
+watch(
+  error,
+  latest => {
+    if (latest) lastError.value = latest;
+  },
+  { immediate: true },
+);
 
 const lastUpdated = computed<string>(() => {
   if (!dataUpdatedAt.value) return "";
@@ -164,10 +159,18 @@ const tryAgain = computed<ButtonProps>(() => ({
   onClick: () => void refetchPortfolio(),
 }));
 
-// A sign-in slower than the load's retries leaves every read refused, and
-// nothing else reads the Portfolio again once the Session arrives.
-watch(user, signedIn => {
-  if (signedIn && portfolioFailed.value) void refetchPortfolio();
+// Try again keeps its message up while it reads. After a refusal, a new read
+// shows the placeholders instead: it usually follows a sign-in.
+const failure = computed<EmptyProps | null>(() => {
+  if (portfolio.value || !errorUpdatedAt.value) return null;
+  const signIn = signInPrompt(lastError.value, "portfolio");
+  if (signIn) return isFetching.value ? null : signIn;
+  return {
+    icon: "i-lucide-triangle-alert",
+    title: "Couldn’t load your portfolio",
+    description: "Your balances couldn’t be read, so no values are shown.",
+    actions: [tryAgain.value],
+  };
 });
 
 onMounted(async () => {

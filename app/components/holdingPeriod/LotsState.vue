@@ -10,8 +10,9 @@
 <script setup lang="ts">
 import type { ButtonProps, EmptyProps } from "@nuxt/ui";
 import { useNow } from "@vueuse/core";
-import { lotsErrorStatus, lotsRetryAfterSeconds } from "~/composables/queries/useLots";
-import { siweConfig } from "~/config/siwe";
+import { errorStatus } from "~/composables/queries/refusedReads";
+import { lotsRetryAfterSeconds } from "~/composables/queries/useLots";
+import { signInPrompt } from "~/utils/signInPrompt";
 
 interface LotsStateProps {
   data: LotsDto | undefined;
@@ -24,14 +25,7 @@ interface LotsStateProps {
   card?: boolean;
 }
 
-type LotsStateKind =
-  | "loading"
-  | "ready"
-  | "empty"
-  | "failed"
-  | "rateLimited"
-  | "sessionExpired"
-  | "otherWallet";
+type LotsStateKind = "loading" | "ready" | "empty" | "failed" | "rateLimited";
 
 const props = defineProps<LotsStateProps>();
 const emit = defineEmits<{ retry: [] }>();
@@ -41,16 +35,7 @@ const now = useNow({ interval: 1000 });
 const kind = computed<LotsStateKind>(() => {
   if (props.data) return props.data.tokens.length ? "ready" : "empty";
   if (props.fetching || !props.error) return "loading";
-  switch (lotsErrorStatus(props.error)) {
-    case 429:
-      return "rateLimited";
-    case 401:
-      return "sessionExpired";
-    case 403:
-      return "otherWallet";
-    default:
-      return "failed";
-  }
+  return errorStatus(props.error) === 429 ? "rateLimited" : "failed";
 });
 
 const secondsToWait = computed<number>(() => {
@@ -77,27 +62,15 @@ const emptyState = computed<EmptyProps>(() => {
         actions: seconds ? [] : [tryAgain],
       };
     }
-    case "sessionExpired":
-      return {
-        icon: "i-lucide-wallet",
-        title: "Your session has expired",
-        description: "Sign in with your wallet again to see your lots.",
-        actions: [connectWallet],
-      };
-    case "otherWallet":
-      return {
-        icon: "i-lucide-wallet",
-        title: "Your session is for another wallet",
-        description: "Sign in with the connected wallet to see its lots.",
-        actions: [connectWallet],
-      };
     default:
-      return {
-        icon: "i-lucide-triangle-alert",
-        title: "Couldn’t load your lots",
-        description: "Your transfer history couldn’t be read, so no dates are shown.",
-        actions: [tryAgain],
-      };
+      return (
+        signInPrompt(props.error, "lots") ?? {
+          icon: "i-lucide-triangle-alert",
+          title: "Couldn’t load your lots",
+          description: "Your transfer history couldn’t be read, so no dates are shown.",
+          actions: [tryAgain],
+        }
+      );
   }
 });
 
@@ -107,16 +80,5 @@ const tryAgain: ButtonProps = {
   color: "neutral",
   variant: "subtle",
   onClick: () => emit("retry"),
-};
-
-// Asks the connected wallet to sign in again; once the server accepts the
-// signature, the Session refreshes and the Lots query reads again. A refusal in
-// the wallet leaves this state, and its button, as they were.
-const connectWallet: ButtonProps = {
-  label: "Connect wallet",
-  icon: "i-lucide-wallet",
-  color: "neutral",
-  variant: "subtle",
-  onClick: () => void siweConfig.signIn().catch(() => undefined),
 };
 </script>
