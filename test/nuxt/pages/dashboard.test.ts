@@ -9,21 +9,30 @@ import DashboardPage from "~/pages/dashboard.vue";
 // says the Portfolio could not be loaded and offers to try again, instead of
 // showing a $0 net worth and an empty Assets table.
 //
-// Intent: when the server refuses the read with 401 or 403, the dashboard says
-// the Session has expired or belongs to another wallet and offers Connect
-// wallet, as the holding-period card does, since Try again cannot succeed.
+// Intent: when the server refuses the read with 401 or 403, one message that the
+// Session has expired or belongs to another wallet replaces all the cards, and
+// the page has one Connect wallet button, at the top right.
 //
 // The Portfolio query's three retries, 1, 2 and 4 seconds apart, end a failing
 // load at 7 seconds.
-const { network, client, mockSignIn, account } = await vi.hoisted(async () => {
+const { network, client, server, mockSignIn, account } = await vi.hoisted(async () => {
   const { createFetch } = await import("ofetch");
   const { ref } = await import("vue");
   const network = vi.fn<typeof fetch>();
+  // What the server answers a refused read's question which Session the browser's
+  // cookie holds.
+  const server: { session: object | null } = { session: null };
   return {
     network,
-    client: createFetch({ fetch: network }),
+    client: createFetch({
+      fetch: async (input, init) =>
+        String(input) === "/api/_auth/session"
+          ? Response.json(server.session ?? {})
+          : network(input, init),
+    }),
+    server,
     mockSignIn: vi.fn(),
-    account: ref({ address: "" }),
+    account: ref({ address: "", isConnected: true }),
   };
 });
 mockNuxtImport("$fetch", () => client);
@@ -34,6 +43,7 @@ vi.mock("@reown/appkit-siwe", async original => ({
 vi.mock("@reown/appkit/vue", async original => ({
   ...(await original<typeof import("@reown/appkit/vue")>()),
   useAppKitAccount: () => account,
+  useAppKit: () => ({ open: vi.fn() }),
 }));
 // The charts draw SVG from measured sizes the test DOM does not have.
 vi.mock("@unovis/vue", () => {
@@ -99,7 +109,7 @@ const portfolioReads = () =>
 const stubs = {
   NuxtLayout: { template: "<div><slot /></div>" },
   UDashboardPanel: { template: '<div><slot name="header" /><slot name="body" /></div>' },
-  UDashboardNavbar: { template: "<header />" },
+  UDashboardNavbar: { template: '<header><slot name="right" /></header>' },
   UDashboardToolbar: { template: '<div><slot name="left" /><slot name="right" /></div>' },
   UTooltip: { template: "<div><slot /></div>" },
   HoldingPeriodCard: { template: "<section />" },
@@ -128,21 +138,28 @@ async function pressTryAgain(wrapper: Dashboard) {
   await button.trigger("click");
 }
 
+const sessionFor = (address: string) => ({ id: "session-1", user: { address, chainId: 1 } });
+
 function signIn() {
-  useUserSession().session.value = { id: "session-1", user: { address: ADDRESS, chainId: 1 } };
+  server.session = sessionFor(ADDRESS);
+  useUserSession().session.value = sessionFor(ADDRESS);
 }
+
+const connectWallet = (wrapper: Dashboard) =>
+  wrapper.findAll("button").filter(b => b.text() === "Connect wallet");
 
 const NOT_LOADED = "Couldn’t load your portfolio";
 
 describe("dashboard", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    account.value = { address: ADDRESS };
+    account.value = { address: ADDRESS, isConnected: true };
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   });
 
   afterEach(() => {
     mounted.splice(0).forEach(wrapper => wrapper.unmount());
+    server.session = null;
     useUserSession().session.value = null;
     vi.useRealTimers();
   });
@@ -223,27 +240,94 @@ describe("dashboard", () => {
     expect(wrapper.text()).toContain("$9,432");
   });
 
-  it.each([
-    [401, "Your session has expired"],
-    [403, "Your session is for another wallet"],
-  ])("asks the wallet to sign in again after a %i answer", async (status, title) => {
-    portfolioAnswers(() => refused(status));
-    mockSignIn.mockResolvedValue({ address: ADDRESS, chainId: 1 });
-    const wrapper = await mountDashboard();
-    expect(wrapper.text()).toContain(title);
+  // The client still holds the Session it signed in with: nothing tells it that
+  // the cookie expired, or that another tab signed in with another wallet.
+  describe.each([
+    { status: 401, held: null, title: "Your session has expired" },
+    {
+      status: 403,
+      held: sessionFor(OTHER_ADDRESS),
+      title: "Your session is for another wallet",
+    },
+  ])("after a $status answer", ({ status, held, title }) => {
+    beforeEach(() => {
+      signIn();
+      server.session = held;
+      portfolioAnswers(() => refused(status));
+    });
 
-    await button(wrapper, "Connect wallet")?.trigger("click");
+    it("shows one message in place of all the cards", async () => {
+      const wrapper = await mountDashboard();
 
-    expect(mockSignIn).toHaveBeenCalledOnce();
+      expect(wrapper.text()).toContain(title);
+      expect(wrapper.text()).not.toContain("Total Net Worth");
+      expect(wrapper.text()).not.toContain("Asset Allocation");
+      expect(wrapper.find("section").exists()).toBe(false);
+    });
+
+    it("offers Connect wallet once, at the top right, and no Try again", async () => {
+      const wrapper = await mountDashboard();
+
+      expect(connectWallet(wrapper)).toHaveLength(1);
+      expect(wrapper.get("header").text()).toBe("Connect wallet");
+      expect(tryAgain(wrapper)).toBeUndefined();
+    });
+
+    it("shows the Portfolio and the account menu once the wallet has signed", async () => {
+      mockSignIn.mockImplementation(async () => signIn());
+      const wrapper = await mountDashboard();
+      portfolioAnswers(() => answer(200, PORTFOLIO));
+
+      await connectWallet(wrapper)[0]?.trigger("click");
+      await flushPromises();
+
+      expect(wrapper.text()).toContain("$9,432");
+      expect(wrapper.text()).not.toContain(title);
+      expect(connectWallet(wrapper)).toHaveLength(0);
+      expect(wrapper.find("header appkit-account-button").exists()).toBe(true);
+    });
   });
 
-  it.each([401, 403])("offers no Try again after a %i answer", async status => {
-    portfolioAnswers(() => refused(status));
-
+  it("keeps the message up while a return to the tab reads again without a Session", async () => {
+    portfolioAnswers(() => refused(401));
     const wrapper = await mountDashboard();
+    const reads = portfolioReads();
+    network.mockReturnValue(new Promise(() => {}));
 
-    expect(wrapper.text()).toContain("Your session");
-    expect(tryAgain(wrapper)).toBeUndefined();
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(portfolioReads()).toBe(reads + 1);
+    expect(wrapper.text()).toContain("Your session has expired");
+  });
+
+  it("shows the account menu again once another tab has signed the wallet in", async () => {
+    portfolioAnswers(() => refused(401));
+    const wrapper = await mountDashboard();
+    expect(connectWallet(wrapper)).toHaveLength(1);
+    server.session = sessionFor(ADDRESS);
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("$9,432");
+    expect(connectWallet(wrapper)).toHaveLength(0);
+  });
+
+  it("offers Connect wallet over a loaded Portfolio when a later refresh is refused", async () => {
+    signIn();
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+    const wrapper = await mountDashboard();
+    expect(connectWallet(wrapper)).toHaveLength(0);
+    server.session = null;
+    portfolioAnswers(() => refused(401));
+
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(connectWallet(wrapper)).toHaveLength(1);
+    expect(wrapper.text()).toContain("$9,432");
   });
 
   it("reads the Portfolio again once a slow sign-in brings a Session", async () => {
@@ -297,7 +381,7 @@ describe("dashboard", () => {
     expect(wrapper.text()).toContain(NOT_LOADED);
     network.mockReturnValue(new Promise(() => {}));
 
-    account.value = { address: OTHER_ADDRESS };
+    account.value = { address: OTHER_ADDRESS, isConnected: true };
     await flushPromises();
 
     expect(network).toHaveBeenCalledWith(`/api/portfolio/${OTHER_ADDRESS}`, expect.anything());

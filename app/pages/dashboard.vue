@@ -48,6 +48,10 @@
         <div>
           <!-- Empty State - No Wallet Connected and not in demo mode -->
           <ConnectWalletPrompt v-if="!address && !isDemoMode" />
+          <!-- Refused read: the way back is Connect wallet at the top right -->
+          <UCard v-else-if="signInMessage" class="bg-app-card border-muted">
+            <UEmpty variant="naked" size="sm" v-bind="signInMessage" />
+          </UCard>
           <!-- Portfolio Content -->
           <div v-else class="space-y-6">
             <!-- Top Section: Net Worth & Graph -->
@@ -112,10 +116,13 @@ import PortfolioChart from "~/components/portfolio/PortfolioChart.vue";
 import NetWorthCard from "~/components/portfolio/NetWorthCard.vue";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
 import ConnectWalletPrompt from "~/components/dashboard/ConnectWalletPrompt.vue";
+import { isRefused } from "~/composables/queries/refusedReads";
 import { signInPrompt } from "~/utils/signInPrompt";
 
 const accountData = useAppKitAccount();
 const address = computed<string | undefined>(() => accountData.value?.address);
+
+const signedIn = useSignedIn(address);
 
 const { isDemoMode } = useDemoMode();
 const showDemo = computed<boolean>(() => isDemoMode.value && !address.value);
@@ -157,12 +164,16 @@ const tryAgain = computed<ButtonProps>(() => ({
   onClick: () => void refetchPortfolio(),
 }));
 
-// Try again keeps its message up while it reads. After a refusal, a new read
-// shows the placeholders instead: it usually follows a sign-in.
+// The read after a sign-in shows the placeholders. Any other read, such as the one
+// on a return to the tab, is refused again, so the message stays up meanwhile.
+const signInMessage = computed<EmptyProps | null>(() => {
+  if (portfolio.value || (signedIn.value && isFetching.value)) return null;
+  return signInPrompt(lastError.value, "portfolio");
+});
+
+// Try again keeps its message up while it reads.
 const failure = computed<EmptyProps | null>(() => {
-  if (portfolio.value || !lastError.value) return null;
-  const signIn = signInPrompt(lastError.value, "portfolio");
-  if (signIn) return isFetching.value ? null : signIn;
+  if (portfolio.value || !lastError.value || isRefused(lastError.value)) return null;
   return {
     icon: "i-lucide-triangle-alert",
     title: "Couldn’t load your portfolio",

@@ -53,7 +53,7 @@ export const useLots = (
     retry: retryOnce,
   });
 
-  useRefetchOnSignIn(query, queryKey);
+  useRefetchOnSignIn(query, queryKey, connectedAddress);
 
   return query;
 };

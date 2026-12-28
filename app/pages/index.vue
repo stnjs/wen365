@@ -36,7 +36,6 @@
           <ConnectWalletButton
             v-if="!isConnected"
             class="transition-all sm:w-auto"
-            label="Connect Wallet"
             trailing-icon="i-lucide-arrow-right"
             size="lg"
           />

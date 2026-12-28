@@ -28,7 +28,7 @@ export const usePortfolio = (
     retry: (failureCount, error) => !isRefused(error) && failureCount < MAX_RETRIES,
   });
 
-  useRefetchOnSignIn(query, queryKey);
+  useRefetchOnSignIn(query, queryKey, walletAddress);
 
   return query;
 };

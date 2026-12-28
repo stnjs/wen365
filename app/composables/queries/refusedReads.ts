@@ -4,6 +4,7 @@ import {
   type QueryKey,
   type UseQueryReturnType,
 } from "@tanstack/vue-query";
+import { useSignedIn } from "~/composables/useSignedIn";
 
 /** The HTTP status of a failed read, or null when no answer came back. */
 export function errorStatus(error: unknown): number | null {
@@ -33,22 +34,42 @@ const finishedReads = (query: Query): number =>
  * AppKit's sign-in refreshes the Session state when it succeeds; a read refused
  * for want of a Session then has a Session to try with. A read still under way
  * at that moment went out without it, so its refusal, when it comes, earns the
- * same one more read. One per Session change: a server that keeps refusing gets
- * no loop of reads. None once the Session has ended, as when the wallet switches.
+ * same one more read. One per sign-in: a server that keeps refusing gets no loop
+ * of reads. None once the Session has ended, as when the wallet switches.
+ *
+ * Nothing tells the client that its Session has expired or that another tab has
+ * signed in. The answer to a read does, so one that disagrees with the Session
+ * state refreshes it, and the top right offers Connect wallet only when needed.
  */
 export function useRefetchOnSignIn(
-  query: Pick<UseQueryReturnType<unknown, Error>, "error" | "isFetching" | "refetch">,
+  query: Pick<
+    UseQueryReturnType<unknown, Error>,
+    "error" | "dataUpdatedAt" | "isFetching" | "refetch"
+  >,
   queryKey: QueryKey,
+  address: MaybeRefOrGetter<string | null | undefined>,
 ): void {
-  const { user } = useUserSession();
+  const { user, fetch: refreshSession } = useUserSession();
+  const signedIn = useSignedIn(address);
   const queryClient = useQueryClient();
 
   const sharedQuery = () => queryClient.getQueryCache().find({ queryKey, exact: true });
   const refetchIfRefused = () => {
-    if (user.value && isRefused(query.error.value)) void query.refetch();
+    if (signedIn.value && isRefused(query.error.value)) void query.refetch();
   };
 
-  watch(user, () => {
+  watch(query.error, error => {
+    if (signedIn.value && isRefused(error)) void refreshSession();
+  });
+  watch(query.dataUpdatedAt, () => {
+    if (!signedIn.value && toValue(address)) void refreshSession();
+  });
+  // The Session's Address, not the user: each refresh of the Session state brings a
+  // new user object, and a read for each would loop while the server refuses. Not
+  // signedIn either: it also turns true when the wallet's Address arrives.
+  const sessionAddress = () => user.value?.address;
+  watch(sessionAddress, () => {
+    if (!signedIn.value) return;
     const shared = sharedQuery();
     if (query.isFetching.value && shared)
       finishedReadsAtSessionChange.set(shared, finishedReads(shared));
