@@ -1,17 +1,7 @@
-import {
-  createClient,
-  custom,
-  decodeDeployData,
-  erc6492SignatureValidatorAbi,
-  erc6492SignatureValidatorByteCode,
-  type Chain,
-  type Hex,
-} from "viem";
-import { toCoinbaseSmartAccount } from "viem/account-abstraction";
 import { privateKeyToAccount } from "viem/accounts";
-import { base, baseSepolia } from "viem/chains";
 import { makeAlchemyToken } from "../../factories/alchemy";
 import { makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTransfers";
+import { LOOKUP_HOST, walletConnectRpcAnswer } from "./walletConnectRpc";
 
 /**
  * A Nitro plugin that only test/nuxt/api/portfolioRoutes.test.ts loads into its
@@ -21,9 +11,8 @@ import { makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTrans
  * unreachable host would. Supabase answers two calls: "no Wallet row" (what a
  * Wallet with no Snapshots yet gets), so the Portfolio and history routes can
  * answer, and `spend_nonce`, which records each sign-in nonce as Postgres
- * would. WalletConnect's RPC knows one smart contract wallet and never answers
- * for any other, since an ordinary wallet's sign-in must not wait for it. The
- * Wallet registration in Supabase never blocks a sign-in.
+ * would. walletConnectRpc.ts answers the signature check of smart contract
+ * wallets. The Wallet registration in Supabase never blocks a sign-in.
  */
 
 /** Throwaway keys; each signs in as a Wallet whose Alchemy answers tell one story. */
@@ -37,19 +26,6 @@ export const WALLETS = {
   /** The same Portfolio; Alchemy answers HTTP 429 to every transfer list. */
   throttled: privateKeyToAccount(`0x${"4".padStart(64, "0")}`),
 };
-
-/**
- * A Coinbase Smart Wallet signing for `chain`, deployed nowhere yet. Its
- * 640-byte signature names no signer viem could recover, so only the RPC can
- * accept it.
- */
-export const contractWalletOn = (chain: Chain) =>
-  toCoinbaseSmartAccount({
-    address: "0x0000000000000000000000000000000000000006",
-    client: createClient({ chain, transport: custom({ request: async () => "0x" }) }),
-    owners: [privateKeyToAccount(`0x${"5".padStart(64, "0")}`)],
-    version: "1.1",
-  });
 
 /** A nonce `spend_nonce` cannot record, as before the project's Supabase has the function. */
 export const UNRECORDABLE_NONCE = "unrecordable0nonce";
@@ -74,31 +50,6 @@ function spendNonceAnswer(body: Record<string, unknown>): Response {
   const fresh = !spentNonces.has(nonce);
   spentNonces.add(nonce);
   return Response.json(fresh);
-}
-
-/** The real RPC's answers, read on 2026-12-28: a bare chain number, an accepted signature and a refused one. */
-async function walletConnectRpcAnswer(url: URL, body: Record<string, unknown>): Promise<Response> {
-  const chainId = url.searchParams.get("chainId") ?? "";
-  if (!chainId.startsWith("eip155:")) {
-    const description = `We don't support the chainId you provided: ${chainId}.`;
-    return Response.json(
-      { status: "FAILED", reasons: [{ field: "chainId", description }] },
-      { status: 400 },
-    );
-  }
-  const [call] = body.params as { data: Hex }[];
-  const [signer, hash, signature] = decodeDeployData({
-    abi: erc6492SignatureValidatorAbi,
-    bytecode: erc6492SignatureValidatorByteCode,
-    data: call?.data ?? "0x",
-  }).args;
-  const chain = chainId === `eip155:${baseSepolia.id}` ? baseSepolia : base;
-  const wallet = await contractWalletOn(chain);
-  if (signer !== wallet.address) return new Promise<never>(() => {});
-  // viem writes the factory's address inside the signature in checksum casing.
-  const accepted =
-    chainId === `eip155:${chain.id}` && signature === (await wallet.sign({ hash })).toLowerCase();
-  return Response.json({ jsonrpc: "2.0", id: body.id, result: accepted ? "0x01" : "0x00" });
 }
 
 const PRICE_AT = "2026-12-20T00:00:00Z";
@@ -172,6 +123,7 @@ export default function portfolioRoutesStub(): void {
       const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
       return walletConnectRpcAnswer(url, body);
     }
+    if (url.hostname === LOOKUP_HOST) return Response.json({ data: "0x" });
     if (url.hostname === "supabase.test" && url.pathname === "/rest/v1/rpc/spend_nonce") {
       return spendNonceAnswer(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
     }

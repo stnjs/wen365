@@ -6,14 +6,10 @@ import { createEvent, sealSession, unsealSession } from "h3";
 import { setup, fetch, url } from "@nuxt/test-utils/e2e";
 import type { Address, Hex } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
-import { base, baseSepolia } from "viem/chains";
+import { base, baseSepolia, optimism } from "viem/chains";
 import { createSiweMessage } from "viem/siwe";
-import {
-  UNREACHABLE_NONCE,
-  UNRECORDABLE_NONCE,
-  WALLETS,
-  contractWalletOn,
-} from "./portfolioRoutes.plugin";
+import { UNREACHABLE_NONCE, UNRECORDABLE_NONCE, WALLETS } from "./portfolioRoutes.plugin";
+import { contractWalletOn, lookupWallet } from "./walletConnectRpc";
 
 // Intent: the approved tracker contract, AC-6, as amended on 2026-12-24 by the
 // Lots endpoint fixes contract (AC-1 to AC-5) — GET /api/portfolio/:address/lots
@@ -26,7 +22,8 @@ import {
 // The single-use sign-in nonce contract of 2026-12-26 adds that a signed
 // message and the cookie that carried its nonce sign in once.
 // The sign-in fix of 2026-12-28 adds that a smart contract wallet signs in when
-// its contract accepts its signature on the supported chain the message names.
+// its contract accepts its signature on the supported chain the message names,
+// and that the check asks no other host and tells an outage from a refusal.
 // Every case runs through the booted Nitro server: a real sign-in gives the
 // Session, and portfolioRoutes.plugin.ts answers Alchemy at the network edge.
 
@@ -352,6 +349,25 @@ describe("Smart contract wallet sign-in", () => {
     const res = await verify(body, nonceCookie);
 
     expect(res.status).toBe(400);
+    expect(await session(res)).not.toContain(wallet.address);
+  });
+
+  it("refuses with 401 a signature its contract accepts only once the server asks a URL it names", async () => {
+    const { nonceCookie, body } = await signedPair(lookupWallet, undefined, base.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(401);
+    expect(await session(res)).not.toContain(lookupWallet.address);
+  });
+
+  it("answers 502 when the RPC is down", async () => {
+    const wallet = await contractWalletOn(optimism);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, optimism.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(502);
     expect(await session(res)).not.toContain(wallet.address);
   });
 });

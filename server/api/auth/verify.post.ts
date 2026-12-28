@@ -64,12 +64,22 @@ export default defineEventHandler(async event => {
       throw validation("Unsupported chainId");
     }
 
+    // viem answers "not valid" when the RPC fails too, so a failure is noted here.
+    let rpcFailure: string | undefined;
     const publicClient = createPublicClient({
       // viem would otherwise fetch any URL a wallet's contract names (EIP-3668).
       ccipRead: false,
       transport: http(
         `https://rpc.walletconnect.org/v1/?chainId=eip155:${chainIdNumber}&projectId=${projectId}`,
-        { timeout: REQUEST_TIMEOUT_MS },
+        {
+          timeout: REQUEST_TIMEOUT_MS,
+          onFetchRequest: () => {
+            rpcFailure = "no answer";
+          },
+          onFetchResponse: ({ ok, status }) => {
+            rpcFailure = ok ? undefined : `HTTP ${status}`;
+          },
+        },
       ),
     });
 
@@ -81,10 +91,12 @@ export default defineEventHandler(async event => {
         // Recovers an ordinary wallet's signer here first; asks the RPC only when that fails.
         mode: "eoa",
       })
-      .catch(() => {
-        // Without its cause, whose message can hold the signature and would be logged.
-        throw upstreamFailed("walletconnect");
-      });
+      // viem's error message can hold the signature, which must not be logged.
+      .catch(() => false);
+
+    if (!isValid && rpcFailure) {
+      throw upstreamFailed("walletconnect", { cause: rpcFailure });
+    }
 
     if (!isValid) {
       throw unauthorized("Invalid signature", {
