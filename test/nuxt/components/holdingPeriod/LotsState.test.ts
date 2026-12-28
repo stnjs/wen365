@@ -7,23 +7,21 @@ import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue"
 // Intent: the dashboard card contract, AC-4 — while the Lots load, the card
 // shows a skeleton; an empty answer says no tokens yet; a failed read offers
 // Try again, which reads again; a 429 counts down from Retry-After (60 seconds
-// when it is missing) before offering Try again; a 401 or 403 offers Connect
-// wallet, which opens the wallet's sign-in. The page shows the same states
+// when it is missing) before offering Try again. The page shows the same states
 // through the same component, so the card stands for both.
 //
-// The network under the real $fetch client and AppKit's sign-in sit at the
-// process boundary: one is the server, the other the wallet. The client runs,
-// so the card reads the status and Retry-After from the error it really throws.
-const { network, client, mockSignIn } = await vi.hoisted(async () => {
+// Intent: when the Session has expired, the app offers one way to connect the
+// wallet, at the top right; a card whose read answers 401 or 403 says why it is
+// empty, older Lots included, and offers no button.
+//
+// The network under the real $fetch client is the process boundary. The client
+// runs, so the card reads the status and Retry-After from the error it really throws.
+const { network, client } = await vi.hoisted(async () => {
   const { createFetch } = await import("ofetch");
   const network = vi.fn<typeof fetch>();
-  return { network, client: createFetch({ fetch: network }), mockSignIn: vi.fn() };
+  return { network, client: createFetch({ fetch: network }) };
 });
 mockNuxtImport("$fetch", () => client);
-vi.mock("@reown/appkit-siwe", async original => ({
-  ...(await original<typeof import("@reown/appkit-siwe")>()),
-  createSIWEConfig: () => ({ signIn: mockSignIn }),
-}));
 
 const ADDRESS = "0x0000000000000000000000000000000000000001";
 
@@ -60,12 +58,15 @@ function answer(status: number, body: unknown, headers: Record<string, string> =
 const refused = (status: number, headers: Record<string, string> = {}) =>
   answer(status, { statusCode: status, message: "Refused" }, headers);
 
+const mounted: { unmount: () => void }[] = [];
+
 async function mountCard() {
   const queryClient = new QueryClient();
   const wrapper = await mountSuspended(HoldingPeriodCard, {
     props: { address: ADDRESS, demo: false },
     global: { stubs: uiStubs, plugins: [[VueQueryPlugin, { queryClient }]] },
   });
+  mounted.push(wrapper);
   await flushPromises();
   return wrapper;
 }
@@ -85,6 +86,7 @@ describe("LotsState", () => {
   });
 
   afterEach(() => {
+    mounted.splice(0).forEach(wrapper => wrapper.unmount());
     vi.useRealTimers();
   });
 
@@ -150,14 +152,39 @@ describe("LotsState", () => {
   it.each([
     [401, "Your session has expired"],
     [403, "Your session is for another wallet"],
-  ])("asks the wallet to sign in again after a %i answer", async (status, title) => {
+  ])("says why it is empty after a %i answer, with no button", async (status, title) => {
     network.mockImplementation(async () => refused(status));
-    mockSignIn.mockResolvedValue({ address: ADDRESS, chainId: 1 });
+
     const wrapper = await mountCard();
+
     expect(wrapper.text()).toContain(title);
+    expect(wrapper.findAll("button")).toHaveLength(0);
+  });
 
-    await button(wrapper, "Connect wallet")?.trigger("click");
+  it("replaces loaded Lots once a later read is refused", async () => {
+    network.mockImplementation(async () => answer(200, { tokens: [] }));
+    const wrapper = await mountCard();
+    expect(wrapper.text()).toContain("No tokens yet");
+    network.mockImplementation(async () => refused(401));
 
-    expect(mockSignIn).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Your session has expired");
+    expect(wrapper.text()).not.toContain("No tokens yet");
+  });
+
+  it("keeps the message up while a return to the tab reads again without a Session", async () => {
+    network.mockImplementation(async () => refused(401));
+    const wrapper = await mountCard();
+    const reads = network.mock.calls.length;
+    network.mockReturnValue(new Promise(() => {}));
+
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(network.mock.calls.length).toBe(reads + 1);
+    expect(wrapper.text()).toContain("Your session has expired");
   });
 });

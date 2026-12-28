@@ -1,5 +1,9 @@
 import { useQuery } from "@tanstack/vue-query";
+import { isRefused, useRefetchOnSignIn } from "~/composables/queries/refusedReads";
 import { DEMO_PORTFOLIO } from "~/utils/demoData";
+
+// TanStack's default count, which a retry function replaces.
+const MAX_RETRIES = 3;
 
 export const usePortfolio = (
   address: MaybeRef<string | null | undefined>,
@@ -8,8 +12,10 @@ export const usePortfolio = (
   const walletAddress = computed<string>(() => unref(address) ?? "");
   const isDemo = computed<boolean>(() => unref(options.demo) ?? false);
 
-  return useQuery<PortfolioDto>({
-    queryKey: ["portfolio", isDemo, walletAddress],
+  const queryKey = ["portfolio", isDemo, walletAddress] as const;
+
+  const query = useQuery<PortfolioDto>({
+    queryKey,
     queryFn: () => {
       if (isDemo.value) return Promise.resolve(DEMO_PORTFOLIO);
       // A plain string URL: matching a template-literal URL against Nitro's typed
@@ -19,5 +25,10 @@ export const usePortfolio = (
       return $fetch<PortfolioDto>(url, { retry: false });
     },
     enabled: computed<boolean>(() => isDemo.value || !!walletAddress.value),
+    retry: (failureCount, error) => !isRefused(error) && failureCount < MAX_RETRIES,
   });
+
+  useRefetchOnSignIn(query, queryKey, walletAddress);
+
+  return query;
 };

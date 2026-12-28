@@ -29,7 +29,7 @@
 
     <LotsState
       :data="data"
-      :error="error"
+      :last-failure="lastFailure"
       :fetching="isFetching"
       :failed-at="errorUpdatedAt"
       @retry="refetch()"
@@ -147,7 +147,7 @@ interface HoldingPeriodCardProps {
 
 const props = defineProps<HoldingPeriodCardProps>();
 
-const { data, error, isFetching, errorUpdatedAt, refetch, sums, upcoming } = useLotViews(
+const { data, lastFailure, isFetching, errorUpdatedAt, refetch, sums, upcoming } = useLotViews(
   computed<string | null | undefined>(() => props.address),
   computed<boolean>(() => props.demo ?? false),
 );

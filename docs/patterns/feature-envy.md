@@ -10,4 +10,4 @@ A function reads another module's data shape more than its own, so a change to t
 
 **Bad:** a component reads `error.response.headers.get("Retry-After")` from the query's error.
 
-**Good:** the query module exports `lotsRetryAfterSeconds(error)` beside `lotsErrorStatus(error)`.
+**Good:** the query modules export `lotsRetryAfterSeconds(error)` and `errorStatus(error)`.
