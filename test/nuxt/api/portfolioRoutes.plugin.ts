@@ -1,6 +1,7 @@
 import { privateKeyToAccount } from "viem/accounts";
 import { makeAlchemyToken } from "../../factories/alchemy";
 import { makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTransfers";
+import { LOOKUP_HOST, walletConnectRpcAnswer } from "./walletConnectRpc";
 
 /**
  * A Nitro plugin that only test/nuxt/api/portfolioRoutes.test.ts loads into its
@@ -10,9 +11,8 @@ import { makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTrans
  * unreachable host would. Supabase answers two calls: "no Wallet row" (what a
  * Wallet with no Snapshots yet gets), so the Portfolio and history routes can
  * answer, and `spend_nonce`, which records each sign-in nonce as Postgres
- * would. Sign-in still succeeds: when the WalletConnect signature check
- * cannot be reached, viem recovers the signer from the signature instead, and
- * the Wallet registration in Supabase never blocks it.
+ * would. walletConnectRpc.ts answers the signature check of smart contract
+ * wallets. The Wallet registration in Supabase never blocks a sign-in.
  */
 
 /** Throwaway keys; each signs in as a Wallet whose Alchemy answers tell one story. */
@@ -119,6 +119,11 @@ export default function portfolioRoutesStub(): void {
       if (isThrottled(url, body)) return Response.json({ error: "slow down" }, { status: 429 });
       return Response.json(alchemyAnswer(url, body));
     }
+    if (url.hostname === "rpc.walletconnect.org") {
+      const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      return walletConnectRpcAnswer(url, body);
+    }
+    if (url.hostname === LOOKUP_HOST) return Response.json({ data: "0x" });
     if (url.hostname === "supabase.test" && url.pathname === "/rest/v1/rpc/spend_nonce") {
       return spendNonceAnswer(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
     }
