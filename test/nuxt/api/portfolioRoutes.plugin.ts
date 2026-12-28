@@ -4,12 +4,12 @@ import {
   decodeDeployData,
   erc6492SignatureValidatorAbi,
   erc6492SignatureValidatorByteCode,
-  recoverAddress,
+  type Chain,
   type Hex,
 } from "viem";
 import { toCoinbaseSmartAccount } from "viem/account-abstraction";
 import { privateKeyToAccount } from "viem/accounts";
-import { base } from "viem/chains";
+import { base, baseSepolia } from "viem/chains";
 import { makeAlchemyToken } from "../../factories/alchemy";
 import { makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTransfers";
 
@@ -21,8 +21,9 @@ import { makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTrans
  * unreachable host would. Supabase answers two calls: "no Wallet row" (what a
  * Wallet with no Snapshots yet gets), so the Portfolio and history routes can
  * answer, and `spend_nonce`, which records each sign-in nonce as Postgres
- * would. WalletConnect's RPC answers the signature check of each sign-in. The
- * Wallet registration in Supabase never blocks one.
+ * would. WalletConnect's RPC knows one smart contract wallet; an ordinary
+ * wallet's sign-in never asks it. The Wallet registration in Supabase never
+ * blocks a sign-in.
  */
 
 /** Throwaway keys; each signs in as a Wallet whose Alchemy answers tell one story. */
@@ -38,15 +39,17 @@ export const WALLETS = {
 };
 
 /**
- * A Coinbase Smart Wallet signing for Base, not deployed yet. Its 640-byte
- * signature names no signer viem could recover, so only the RPC can accept it.
+ * A Coinbase Smart Wallet signing for `chain`, deployed nowhere yet. Its
+ * 640-byte signature names no signer viem could recover, so only the RPC can
+ * accept it.
  */
-export const contractWallet = toCoinbaseSmartAccount({
-  address: "0x0000000000000000000000000000000000000006",
-  client: createClient({ chain: base, transport: custom({ request: async () => "0x" }) }),
-  owners: [privateKeyToAccount(`0x${"5".padStart(64, "0")}`)],
-  version: "1.1",
-});
+export const contractWalletOn = (chain: Chain) =>
+  toCoinbaseSmartAccount({
+    address: "0x0000000000000000000000000000000000000006",
+    client: createClient({ chain, transport: custom({ request: async () => "0x" }) }),
+    owners: [privateKeyToAccount(`0x${"5".padStart(64, "0")}`)],
+    version: "1.1",
+  });
 
 /** A nonce `spend_nonce` cannot record, as before the project's Supabase has the function. */
 export const UNRECORDABLE_NONCE = "unrecordable0nonce";
@@ -75,9 +78,9 @@ function spendNonceAnswer(body: Record<string, unknown>): Response {
 
 /** The real RPC's answers, read on 2026-12-28: a bare chain number, an accepted signature and a refused one. */
 async function walletConnectRpcAnswer(url: URL, body: Record<string, unknown>): Promise<Response> {
-  const chain = url.searchParams.get("chainId") ?? "";
-  if (!chain.startsWith("eip155:")) {
-    const description = `We don't support the chainId you provided: ${chain}.`;
+  const chainId = url.searchParams.get("chainId") ?? "";
+  if (!chainId.startsWith("eip155:")) {
+    const description = `We don't support the chainId you provided: ${chainId}.`;
     return Response.json(
       { status: "FAILED", reasons: [{ field: "chainId", description }] },
       { status: 400 },
@@ -89,12 +92,13 @@ async function walletConnectRpcAnswer(url: URL, body: Record<string, unknown>): 
     bytecode: erc6492SignatureValidatorByteCode,
     data: call?.data ?? "0x",
   }).args;
-  const wallet = await contractWallet;
+  const chain = chainId === `eip155:${baseSepolia.id}` ? baseSepolia : base;
+  const wallet = await contractWalletOn(chain);
   // viem writes the factory's address inside the signature in checksum casing.
   const accepted =
-    signer === wallet.address
-      ? chain === `eip155:${base.id}` && signature === (await wallet.sign({ hash })).toLowerCase()
-      : signer === (await recoverAddress({ hash, signature }));
+    chainId === `eip155:${chain.id}` &&
+    signer === wallet.address &&
+    signature === (await wallet.sign({ hash })).toLowerCase();
   return Response.json({ jsonrpc: "2.0", id: body.id, result: accepted ? "0x01" : "0x00" });
 }
 

@@ -6,13 +6,13 @@ import { createEvent, sealSession, unsealSession } from "h3";
 import { setup, fetch, url } from "@nuxt/test-utils/e2e";
 import type { Address, Hex } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
-import { base } from "viem/chains";
+import { base, baseSepolia } from "viem/chains";
 import { createSiweMessage } from "viem/siwe";
 import {
   UNREACHABLE_NONCE,
   UNRECORDABLE_NONCE,
   WALLETS,
-  contractWallet,
+  contractWalletOn,
 } from "./portfolioRoutes.plugin";
 
 // Intent: the approved tracker contract, AC-6, as amended on 2026-12-24 by the
@@ -26,7 +26,7 @@ import {
 // The single-use sign-in nonce contract of 2026-12-26 adds that a signed
 // message and the cookie that carried its nonce sign in once.
 // The sign-in fix of 2026-12-28 adds that a smart contract wallet signs in when
-// its contract, asked on the chain the message names, accepts its signature.
+// its contract accepts its signature on the supported chain the message names.
 // Every case runs through the booted Nitro server: a real sign-in gives the
 // Session, and portfolioRoutes.plugin.ts answers Alchemy at the network edge.
 
@@ -47,8 +47,9 @@ await setup({
     NUXT_ALCHEMY_API_KEY: "test-key",
     NUXT_PUBLIC_REOWN_PROJECT_ID: "test-project",
     // Sign-in registers the Wallet without waiting; the plugin refuses that
-    // call, as it refuses every host but Alchemy and two Supabase paths: the
-    // wallets read of the Portfolio and history routes, and spend_nonce.
+    // call, as it refuses every host but Alchemy, WalletConnect's RPC and two
+    // Supabase paths: the wallets read of the Portfolio and history routes, and
+    // spend_nonce.
     NUXT_PUBLIC_SUPABASE_URL: "http://supabase.test",
     NUXT_PUBLIC_SUPABASE_KEY: "test-anon-key",
     NUXT_SUPABASE_SECRET_KEY: "test-secret-key",
@@ -318,20 +319,20 @@ describe("Sign-in nonce", () => {
 
 describe("Smart contract wallet sign-in", () => {
   const session = async (res: Response) =>
-    (await fetch("/api/auth/session", { headers: { cookie: sessionCookie(res) } })).json();
+    (await fetch("/api/auth/session", { headers: { cookie: sessionCookie(res) } })).text();
 
   it("gives a Session on Base when the contract accepts the signature", async () => {
-    const wallet = await contractWallet;
+    const wallet = await contractWalletOn(base);
     const { nonceCookie, body } = await signedPair(wallet, undefined, base.id);
 
     const res = await verify(body, nonceCookie);
 
     expect(res.status).toBe(200);
-    expect(await session(res)).toEqual({ address: wallet.address, chainId: base.id });
+    expect(JSON.parse(await session(res))).toEqual({ address: wallet.address, chainId: base.id });
   });
 
   it("refuses with 401 a signature the contract gave for another message", async () => {
-    const wallet = await contractWallet;
+    const wallet = await contractWalletOn(base);
     const signer: Signer = {
       address: wallet.address,
       signMessage: () => wallet.signMessage({ message: "another message" }),
@@ -341,9 +342,17 @@ describe("Smart contract wallet sign-in", () => {
     const res = await verify(body, nonceCookie);
 
     expect(res.status).toBe(401);
-    expect(
-      (await fetch(lotsPath(signer.address), { headers: { cookie: sessionCookie(res) } })).status,
-    ).toBe(401);
+    expect(await session(res)).not.toContain(wallet.address);
+  });
+
+  it("refuses with 400 a signature its contract accepts on a test chain", async () => {
+    const wallet = await contractWalletOn(baseSepolia);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, baseSepolia.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(400);
+    expect(await session(res)).not.toContain(wallet.address);
   });
 });
 

@@ -7,6 +7,7 @@ import { logError } from "@server/utils/logger";
 import { validateBody } from "@server/utils/validation";
 import { VerifyBodySchema } from "@server/types/auth";
 import { reposFromEvent } from "@server/repos";
+import { NETWORK_BY_CHAIN_ID } from "#shared/config/networks";
 
 const REQUEST_TIMEOUT_MS = 60000;
 
@@ -50,8 +51,10 @@ export default defineEventHandler(async event => {
     normalizedAddress = getAddress(siweMessage.address);
 
     const chainIdNumber = siweMessage.chainId;
-    if (chainIdNumber <= 0) {
-      throw validation("Invalid chainId");
+    // A smart contract wallet's owners can differ per chain, so a chain the app
+    // does not support, such as a test chain, must not vouch for the Address.
+    if (!(chainIdNumber in NETWORK_BY_CHAIN_ID)) {
+      throw validation("Unsupported chainId");
     }
 
     const publicClient = createPublicClient({
@@ -65,6 +68,8 @@ export default defineEventHandler(async event => {
       message,
       address: normalizedAddress,
       signature: signature as `0x${string}`,
+      // Recovers an ordinary wallet's signer here first; asks the RPC only when that fails.
+      mode: "eoa",
     });
 
     if (!isValid) {

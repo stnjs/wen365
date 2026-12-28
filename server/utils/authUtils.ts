@@ -3,14 +3,11 @@ import { preconditionFailed, validation } from "@server/errors";
 
 /**
  * Whole bytes of hex: 65 from an ordinary wallet, more from a smart contract
- * wallet. The upper limit bounds what one request makes the server send on;
- * WalletConnect's RPC refuses a request over 16 KB, which 8192 bytes of hex fill.
+ * wallet. WalletConnect's RPC refuses a request over 16 KB, so it could not
+ * check a signature much longer than 6144 bytes.
  */
 export function isValidSignatureFormat(signature: string): boolean {
-  if (!signature || typeof signature !== "string") {
-    return false;
-  }
-  return /^0x(?:[a-fA-F0-9]{2}){65,8192}$/.test(signature);
+  return /^0x(?:[a-fA-F0-9]{2}){65,6144}$/.test(signature);
 }
 
 /**
