@@ -18,13 +18,13 @@ export function isRefused(error: unknown): boolean {
   return status === 401 || status === 403;
 }
 
-// Reads still under way at a sign-in. The mark sits on the query its views
-// share, not in one view: a view opened during the read joins it, and the view
-// that saw the sign-in may close before the refusal.
-// It holds how many reads the query had finished at the sign-in, so only the
+// Reads still under way when the Session changed. The mark sits on the query its
+// views share, not in one view: a view opened during the read joins it, and the
+// view that saw the Session change may close before the refusal.
+// It holds how many reads the query had finished at the change, so only the
 // read then under way can spend it: one that finished while no view was open
 // leaves the count past it, and a later read's refusal earns nothing.
-const finishedReadsAtSignIn = new WeakMap<Query, number>();
+const finishedReadsAtSessionChange = new WeakMap<Query, number>();
 
 const finishedReads = (query: Query): number =>
   query.state.dataUpdateCount + query.state.errorUpdateCount;
@@ -33,8 +33,8 @@ const finishedReads = (query: Query): number =>
  * AppKit's sign-in refreshes the Session state when it succeeds; a read refused
  * for want of a Session then has a Session to try with. A read still under way
  * at that moment went out without it, so its refusal, when it comes, earns the
- * same one more read. One per sign-in: a server that keeps refusing gets no loop
- * of reads. A Session that ends, as when the wallet switches, earns none.
+ * same one more read. One per Session change: a server that keeps refusing gets
+ * no loop of reads. None once the Session has ended, as when the wallet switches.
  */
 export function useRefetchOnSignIn(
   query: Pick<UseQueryReturnType<unknown, Error>, "error" | "isFetching" | "refetch">,
@@ -45,21 +45,21 @@ export function useRefetchOnSignIn(
 
   const sharedQuery = () => queryClient.getQueryCache().find({ queryKey, exact: true });
   const refetchIfRefused = () => {
-    if (isRefused(query.error.value)) void query.refetch();
+    if (user.value && isRefused(query.error.value)) void query.refetch();
   };
 
-  watch(user, signedIn => {
-    if (!signedIn) return;
+  watch(user, () => {
     const shared = sharedQuery();
-    if (query.isFetching.value && shared) finishedReadsAtSignIn.set(shared, finishedReads(shared));
+    if (query.isFetching.value && shared)
+      finishedReadsAtSessionChange.set(shared, finishedReads(shared));
     else refetchIfRefused();
   });
   watch(query.isFetching, fetching => {
     const shared = sharedQuery();
     if (fetching || !shared) return;
-    const finishedAtSignIn = finishedReadsAtSignIn.get(shared);
-    if (finishedAtSignIn === undefined) return;
-    finishedReadsAtSignIn.delete(shared);
-    if (finishedReads(shared) === finishedAtSignIn + 1) refetchIfRefused();
+    const finishedAtChange = finishedReadsAtSessionChange.get(shared);
+    if (finishedAtChange === undefined) return;
+    finishedReadsAtSessionChange.delete(shared);
+    if (finishedReads(shared) === finishedAtChange + 1) refetchIfRefused();
   });
 }

@@ -263,13 +263,14 @@ describe("useLots", () => {
     expect(network).toHaveBeenCalledTimes(1);
   });
 
-  it("reads nothing more when a read under way at sign-out is refused", async () => {
+  it("reads nothing more when the person signs in and out before a read is refused", async () => {
     let answerFirstRead!: (response: Response) => void;
     network
       .mockImplementationOnce(() => new Promise(resolve => (answerFirstRead = resolve)))
       .mockImplementation(async () => refused(401));
-    signInAs(OTHER_ADDRESS);
     await mountConsumer(makeClient(), ADDRESS);
+    await flushPromises();
+    signInAs(OTHER_ADDRESS);
     await flushPromises();
 
     useUserSession().session.value = null;
