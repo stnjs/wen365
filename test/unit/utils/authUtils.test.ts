@@ -26,13 +26,20 @@ describe("authUtils", () => {
     });
 
     it("should reject signature with wrong length (too short)", () => {
-      const invalidSignature = "0x" + "a".repeat(129);
+      const invalidSignature = "0x" + "a".repeat(128);
       expect(isValidSignatureFormat(invalidSignature)).toBe(false);
     });
 
-    it("should reject signature with wrong length (too long)", () => {
+    it("rejects a signature that ends in half a byte", () => {
       const invalidSignature = "0x" + "a".repeat(131);
       expect(isValidSignatureFormat(invalidSignature)).toBe(false);
+    });
+
+    // Intent: the sign-in fix of 2026-12-28 takes the longer signatures smart
+    // contract wallets send, up to what the RPC can check.
+    it("accepts a signature of 6144 bytes at most", () => {
+      expect(isValidSignatureFormat("0x" + "ab".repeat(6144))).toBe(true);
+      expect(isValidSignatureFormat("0x" + "ab".repeat(6145))).toBe(false);
     });
 
     it("should reject signature with non-hex characters", () => {
