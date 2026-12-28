@@ -1,14 +1,23 @@
 import type { Address } from "viem";
-import { createPublicClient, http, getAddress } from "viem";
-import { internal, preconditionFailed, unauthorized, validation, toHttp } from "@server/errors";
+import { createPublicClient, custom, http, getAddress } from "viem";
+import {
+  internal,
+  normalizeUpstreamError,
+  preconditionFailed,
+  unauthorized,
+  validation,
+  toHttp,
+} from "@server/errors";
 import { validateSiweMessage } from "@server/utils/authUtils";
 import { startSession } from "@server/utils/startSession";
 import { logError } from "@server/utils/logger";
 import { validateBody } from "@server/utils/validation";
 import { VerifyBodySchema } from "@server/types/auth";
 import { reposFromEvent } from "@server/repos";
+import { NETWORK_BY_CHAIN_ID } from "#shared/config/networks";
 
-const REQUEST_TIMEOUT_MS = 60000;
+/** viem's errors carry an HTTP status or a JSON-RPC code, depending on where the RPC failed. */
+type RpcError = Error & { details?: string; status?: number; code?: number };
 
 export default defineEventHandler(async event => {
   const requestId = crypto.randomUUID();
@@ -50,22 +59,55 @@ export default defineEventHandler(async event => {
     normalizedAddress = getAddress(siweMessage.address);
 
     const chainIdNumber = siweMessage.chainId;
-    if (chainIdNumber <= 0) {
-      throw validation("Invalid chainId");
+    // A smart contract wallet's owners can differ per chain, so a chain the app
+    // does not support, such as a test chain, must not vouch for the Address.
+    if (!(chainIdNumber in NETWORK_BY_CHAIN_ID)) {
+      throw validation("Unsupported chainId");
     }
 
+    // viem answers "not valid" when the RPC fails too, so a failure is noted here.
+    let rpcFailure: unknown;
+    const rpc = http(
+      `https://rpc.walletconnect.org/v1/?chainId=eip155:${chainIdNumber}&projectId=${projectId}`,
+    )({});
     const publicClient = createPublicClient({
-      transport: http(
-        `https://rpc.walletconnect.org/v1/?chainId=${chainIdNumber}&projectId=${projectId}`,
-        { timeout: REQUEST_TIMEOUT_MS },
+      // viem would otherwise fetch any URL a wallet's contract names (EIP-3668).
+      ccipRead: false,
+      transport: custom(
+        {
+          async request(args) {
+            try {
+              return await rpc.request(args);
+            } catch (err) {
+              const { name, details, status, code } = err as RpcError;
+              // A revert is the contract's refusal, not a failure.
+              if (!/revert/i.test(details ?? "")) rpcFailure = { name, statusCode: status ?? code };
+              throw err;
+            }
+          },
+        },
+        // `rpc` has already retried.
+        { retryCount: 0 },
       ),
     });
 
-    const isValid = await publicClient.verifyMessage({
-      message,
-      address: normalizedAddress,
-      signature: signature as `0x${string}`,
-    });
+    const isValid = await publicClient
+      .verifyMessage({
+        message,
+        address: normalizedAddress,
+        signature: signature as `0x${string}`,
+        // Recovers an ordinary wallet's signer here first; asks the RPC only when that fails.
+        mode: "eoa",
+        // Multicall3, which has this address on every supported Network. Without it viem's
+        // check of an ERC-8010 signature is one that Ethereum, Arbitrum and Polygon refuse.
+        multicallAddress: "0xcA11bde05977b3631167028862bE2a173976CA11",
+      })
+      // viem's error message can hold the signature, which must not be logged.
+      .catch(() => false);
+
+    if (!isValid && rpcFailure) {
+      throw normalizeUpstreamError("walletconnect", rpcFailure);
+    }
 
     if (!isValid) {
       throw unauthorized("Invalid signature", {

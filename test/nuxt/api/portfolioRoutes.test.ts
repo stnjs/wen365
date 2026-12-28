@@ -4,9 +4,12 @@ import { Socket } from "node:net";
 import { resolve } from "node:path";
 import { createEvent, sealSession, unsealSession } from "h3";
 import { setup, fetch, url } from "@nuxt/test-utils/e2e";
+import type { Address, Hex } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
+import { arbitrum, base, baseSepolia, mainnet, optimism, polygon } from "viem/chains";
 import { createSiweMessage } from "viem/siwe";
 import { UNREACHABLE_NONCE, UNRECORDABLE_NONCE, WALLETS } from "./portfolioRoutes.plugin";
+import { contractWalletOn, delegatedWalletOn } from "./walletConnectRpc";
 
 // Intent: the approved tracker contract, AC-6, as amended on 2026-12-24 by the
 // Lots endpoint fixes contract (AC-1 to AC-5) — GET /api/portfolio/:address/lots
@@ -18,6 +21,9 @@ import { UNREACHABLE_NONCE, UNRECORDABLE_NONCE, WALLETS } from "./portfolioRoute
 // seven days, counted from its sign-in, reads as no Session on these routes.
 // The single-use sign-in nonce contract of 2026-12-26 adds that a signed
 // message and the cookie that carried its nonce sign in once.
+// The sign-in fix of 2026-12-28 adds that a smart contract wallet signs in when
+// its contract accepts its signature on the supported chain the message names,
+// and that the check asks no other host and tells an outage from a refusal.
 // Every case runs through the booted Nitro server: a real sign-in gives the
 // Session, and portfolioRoutes.plugin.ts answers Alchemy at the network edge.
 
@@ -38,8 +44,9 @@ await setup({
     NUXT_ALCHEMY_API_KEY: "test-key",
     NUXT_PUBLIC_REOWN_PROJECT_ID: "test-project",
     // Sign-in registers the Wallet without waiting; the plugin refuses that
-    // call, as it refuses every host but Alchemy and two Supabase paths: the
-    // wallets read of the Portfolio and history routes, and spend_nonce.
+    // call, as it refuses every host but Alchemy, WalletConnect's RPC and two
+    // Supabase paths: the wallets read of the Portfolio and history routes, and
+    // spend_nonce.
     NUXT_PUBLIC_SUPABASE_URL: "http://supabase.test",
     NUXT_PUBLIC_SUPABASE_KEY: "test-anon-key",
     NUXT_SUPABASE_SECRET_KEY: "test-secret-key",
@@ -85,17 +92,22 @@ const signedInAs = (account: PrivateKeyAccount) => ({
   user: { address: account.address, chainId: 1 },
 });
 
+interface Signer {
+  address: Address;
+  signMessage(parameters: { message: string }): Promise<Hex>;
+}
+
 interface SignedPair {
   nonceCookie: string;
   /** The signed sign-in message and its signature, as `/api/auth/verify` takes them. */
   body: string;
 }
 
-async function signedBody(account: PrivateKeyAccount, nonce: string): Promise<string> {
+async function signedBody(account: Signer, nonce: string, chainId = 1): Promise<string> {
   const server = new URL(url("/"));
   const message = createSiweMessage({
     address: account.address,
-    chainId: 1,
+    chainId,
     domain: server.host,
     nonce,
     uri: server.origin,
@@ -105,11 +117,11 @@ async function signedBody(account: PrivateKeyAccount, nonce: string): Promise<st
   return JSON.stringify({ message, signature: await account.signMessage({ message }) });
 }
 
-async function signedPair(account: PrivateKeyAccount, cookie?: string): Promise<SignedPair> {
+async function signedPair(account: Signer, cookie?: string, chainId?: number): Promise<SignedPair> {
   const nonceRes = await fetch("/api/auth/nonce", { headers: cookie ? { cookie } : {} });
   return {
     nonceCookie: sessionCookie(nonceRes),
-    body: await signedBody(account, await nonceRes.text()),
+    body: await signedBody(account, await nonceRes.text(), chainId),
   };
 }
 
@@ -299,6 +311,80 @@ describe("Sign-in nonce", () => {
 
     expect(res.status).toBe(400);
     expect((await portfolio(sessionCookie(res))).status).toBe(401);
+  });
+});
+
+describe("Smart contract wallet sign-in", () => {
+  const session = async (res: Response) =>
+    (await fetch("/api/auth/session", { headers: { cookie: sessionCookie(res) } })).text();
+
+  it("gives a Session on Base when the contract accepts the signature", async () => {
+    const wallet = await contractWalletOn(base);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, base.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(200);
+    expect(JSON.parse(await session(res))).toEqual({ address: wallet.address, chainId: base.id });
+  });
+
+  it("refuses with 401 a signature the contract gave for another message", async () => {
+    const wallet = await contractWalletOn(base);
+    const signer: Signer = {
+      address: wallet.address,
+      signMessage: () => wallet.signMessage({ message: "another message" }),
+    };
+    const { nonceCookie, body } = await signedPair(signer, undefined, base.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(401);
+    expect(await session(res)).not.toContain(wallet.address);
+  });
+
+  it("refuses with 400 a signature its contract accepts on a test chain", async () => {
+    const wallet = await contractWalletOn(baseSepolia);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, baseSepolia.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(400);
+    expect(await session(res)).not.toContain(wallet.address);
+  });
+
+  it("refuses with 401 a signature its contract accepts only once the server asks a URL it names", async () => {
+    const wallet = delegatedWalletOn(base);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, base.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(401);
+    expect(await session(res)).not.toContain(wallet.address);
+  });
+
+  it("gives a Session to an ordinary wallet running a contract that is not on chain yet", async () => {
+    const wallet = delegatedWalletOn(mainnet);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, mainnet.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(200);
+    expect(await session(res)).toContain(wallet.address);
+  });
+
+  it.each([
+    [502, "is down", optimism, contractWalletOn],
+    [502, "is down and viem throws instead of answering", optimism, delegatedWalletOn],
+    [502, "reports an error of its own with HTTP 200", polygon, contractWalletOn],
+    [503, "limits our requests", arbitrum, contractWalletOn],
+  ])("answers %i when the RPC %s", async (status, _, chain, walletOn) => {
+    const wallet = await walletOn(chain);
+    const { nonceCookie, body } = await signedPair(wallet, undefined, chain.id);
+
+    const res = await verify(body, nonceCookie);
+
+    expect(res.status).toBe(status);
+    expect(await session(res)).not.toContain(wallet.address);
   });
 });
 

@@ -64,13 +64,15 @@ The test for "is this an exception": _would changing the assertion break a real 
 
 ```ts
 // ✅ Stubbing OK — Token has its own test in test/nuxt/components/portfolio/AssetsTable/Token.test.ts
+// The key is the component's auto-import name, folders included; a plain `Token` matches nothing.
 const stubs = {
-  Token: {
-    template: '<tr data-testid="row" :data-symbol="token.tokenMetadata.symbol" />',
-    props: ["token"],
+  PortfolioAssetsTableToken: {
+    props: ["tokenMetadata"],
+    template: '<span data-testid="symbol">{{ tokenMetadata.symbol }}</span>',
   },
+  UTooltip: true, // the real one throws without the provider UApp supplies
 };
-mountSuspended(AssetsTable, { props: { tokens }, global: { stubs } });
+mountSuspended(AssetsTable, { props: { tokens, isLoading: false }, global: { stubs } });
 ```
 
 If the child has no test of its own, **don't stub it** — that would mean the child's behavior is unverified anywhere.
@@ -312,7 +314,7 @@ it("filters out tokens with zero value", () => {
 
 **Tier 3 — underinvested today, should grow:**
 
-- **API route handlers in `server/api/`** using `@nuxt/test-utils` `setup()` + `$fetch()` against a test instance. Catches: validation gaps, auth bypass, error leakage, response-shape drift. _Only `/api/health`, `/api/auth/session`, `/api/auth/verify` (single-use nonce) and the Portfolio, Portfolio history and Lots routes (owner checks, Session lifetime, Lots, limit) run through a booted server today; the biggest gap._ A Session-bound case signs in for real through `/api/auth/nonce` and `/api/auth/verify` with a throwaway viem key, and Alchemy is answered at the booted server's global `fetch` by a test-only Nitro plugin passed as `setup({ nuxtConfig: { nitro: { plugins } } })`, which also refuses every other outside host. `test/nuxt/api/portfolioRoutes.test.ts` and its `portfolioRoutes.plugin.ts` show both; the plugin also answers Supabase's "no Wallet row" so those routes can answer 200, and records sign-in nonces at `spend_nonce` the way the table's unique key would. A case about the Session lifetime, or about a nonce the server never hands out, seals its cookie itself with h3's `sealSession` and the test's Session password; a Session lifetime case also back-dates the Session's start, since the booted server's clock cannot be moved.
+- **API route handlers in `server/api/`** using `@nuxt/test-utils` `setup()` + `$fetch()` against a test instance. Catches: validation gaps, auth bypass, error leakage, response-shape drift. _Only `/api/health`, `/api/auth/session`, `/api/auth/verify` (single-use nonce) and the Portfolio, Portfolio history and Lots routes (owner checks, Session lifetime, Lots, limit) run through a booted server today; the biggest gap._ A Session-bound case signs in for real through `/api/auth/nonce` and `/api/auth/verify` with a throwaway viem key, and Alchemy is answered at the booted server's global `fetch` by a test-only Nitro plugin passed as `setup({ nuxtConfig: { nitro: { plugins } } })`, which also refuses every outside host it has no answer for. `test/nuxt/api/portfolioRoutes.test.ts` and its `portfolioRoutes.plugin.ts` show both; the plugin also answers Supabase's "no Wallet row" so those routes can answer 200, and records sign-in nonces at `spend_nonce` the way the table's unique key would, and checks a smart contract wallet's signature as WalletConnect's RPC does. A case about the Session lifetime, or about a nonce the server never hands out, seals its cookie itself with h3's `sealSession` and the test's Session password; a Session lifetime case also back-dates the Session's start, since the booted server's clock cannot be moved.
 
 **Tier 4 — defer:**
 
