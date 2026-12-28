@@ -21,9 +21,9 @@ import { makeAlchemyTransfer, transfersPage } from "../../factories/alchemyTrans
  * unreachable host would. Supabase answers two calls: "no Wallet row" (what a
  * Wallet with no Snapshots yet gets), so the Portfolio and history routes can
  * answer, and `spend_nonce`, which records each sign-in nonce as Postgres
- * would. WalletConnect's RPC knows one smart contract wallet; an ordinary
- * wallet's sign-in never asks it. The Wallet registration in Supabase never
- * blocks a sign-in.
+ * would. WalletConnect's RPC knows one smart contract wallet and never answers
+ * for any other, since an ordinary wallet's sign-in must not wait for it. The
+ * Wallet registration in Supabase never blocks a sign-in.
  */
 
 /** Throwaway keys; each signs in as a Wallet whose Alchemy answers tell one story. */
@@ -94,11 +94,10 @@ async function walletConnectRpcAnswer(url: URL, body: Record<string, unknown>): 
   }).args;
   const chain = chainId === `eip155:${baseSepolia.id}` ? baseSepolia : base;
   const wallet = await contractWalletOn(chain);
+  if (signer !== wallet.address) return new Promise<never>(() => {});
   // viem writes the factory's address inside the signature in checksum casing.
   const accepted =
-    chainId === `eip155:${chain.id}` &&
-    signer === wallet.address &&
-    signature === (await wallet.sign({ hash })).toLowerCase();
+    chainId === `eip155:${chain.id}` && signature === (await wallet.sign({ hash })).toLowerCase();
   return Response.json({ jsonrpc: "2.0", id: body.id, result: accepted ? "0x01" : "0x00" });
 }
 

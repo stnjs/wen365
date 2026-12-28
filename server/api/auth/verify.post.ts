@@ -1,6 +1,13 @@
 import type { Address } from "viem";
 import { createPublicClient, http, getAddress } from "viem";
-import { internal, preconditionFailed, unauthorized, validation, toHttp } from "@server/errors";
+import {
+  internal,
+  preconditionFailed,
+  unauthorized,
+  upstreamFailed,
+  validation,
+  toHttp,
+} from "@server/errors";
 import { validateSiweMessage } from "@server/utils/authUtils";
 import { startSession } from "@server/utils/startSession";
 import { logError } from "@server/utils/logger";
@@ -58,19 +65,26 @@ export default defineEventHandler(async event => {
     }
 
     const publicClient = createPublicClient({
+      // viem would otherwise fetch any URL a wallet's contract names (EIP-3668).
+      ccipRead: false,
       transport: http(
         `https://rpc.walletconnect.org/v1/?chainId=eip155:${chainIdNumber}&projectId=${projectId}`,
         { timeout: REQUEST_TIMEOUT_MS },
       ),
     });
 
-    const isValid = await publicClient.verifyMessage({
-      message,
-      address: normalizedAddress,
-      signature: signature as `0x${string}`,
-      // Recovers an ordinary wallet's signer here first; asks the RPC only when that fails.
-      mode: "eoa",
-    });
+    const isValid = await publicClient
+      .verifyMessage({
+        message,
+        address: normalizedAddress,
+        signature: signature as `0x${string}`,
+        // Recovers an ordinary wallet's signer here first; asks the RPC only when that fails.
+        mode: "eoa",
+      })
+      .catch(() => {
+        // Without its cause, whose message can hold the signature and would be logged.
+        throw upstreamFailed("walletconnect");
+      });
 
     if (!isValid) {
       throw unauthorized("Invalid signature", {

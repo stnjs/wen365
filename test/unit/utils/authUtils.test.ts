@@ -26,7 +26,7 @@ describe("authUtils", () => {
     });
 
     it("should reject signature with wrong length (too short)", () => {
-      const invalidSignature = "0x" + "a".repeat(129);
+      const invalidSignature = "0x" + "a".repeat(128);
       expect(isValidSignatureFormat(invalidSignature)).toBe(false);
     });
 
