@@ -4,8 +4,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
-import { defineComponent, h } from "vue";
-import { UApp } from "#components";
 import AssetsTable from "~/components/portfolio/AssetsTable/AssetsTable.vue";
 
 // 25 Tokens with strictly descending tokenValue, so the default order is the
@@ -57,11 +55,7 @@ const flush = flushPromises;
 const afterDebounce = () => vi.advanceTimersByTimeAsync(350);
 
 function shownSymbols(wrapper: VueWrapper): string[] {
-  return wrapper
-    .findAll("tbody tr")
-    .map(tr => tr.find('[data-slot="description"]'))
-    .filter(cell => cell.exists())
-    .map(cell => cell.text());
+  return wrapper.findAll('[data-testid="symbol"]').map(cell => cell.text());
 }
 
 function highlightedPage(wrapper: VueWrapper): string | undefined {
@@ -81,15 +75,21 @@ async function search(wrapper: VueWrapper, value: string) {
   await flush();
 }
 
-// UApp provides the tooltip context the row's copy button needs, as app.vue does.
-const InApp = defineComponent({
-  setup() {
-    return () => h(UApp, null, () => h(AssetsTable, { tokens: TOKENS, isLoading: false }));
+// With real cells each test mounts 1,000 to 2,000 more components, and on a busy
+// machine that takes longer than Vitest's 5 s timeout.
+const stubs = {
+  PortfolioAssetsTableToken: {
+    props: ["tokenMetadata"],
+    template: '<span data-testid="symbol">{{ tokenMetadata.symbol }}</span>',
   },
-});
+  UTooltip: true,
+};
 
 async function mountTable() {
-  const wrapper = await mountSuspended(InApp);
+  const wrapper = await mountSuspended(AssetsTable, {
+    props: { tokens: TOKENS, isLoading: false },
+    global: { stubs },
+  });
   await flush();
   return wrapper;
 }

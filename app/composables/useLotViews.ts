@@ -1,5 +1,6 @@
 import { useNow } from "@vueuse/core";
 import { calendarDate, type CalendarDate } from "#shared/utils/holdingPeriod";
+import { useLastFailure } from "~/composables/queries/refusedReads";
 import { useLots } from "~/composables/queries/useLots";
 import {
   sumsByStatus,
@@ -30,5 +31,7 @@ export function useLotViews(address: MaybeRef<string | null | undefined>, demo: 
   const sums = computed<StatusSums>(() => sumsByStatus(views.value));
   const upcoming = computed<UpcomingLot[]>(() => upcomingLots(views.value));
 
-  return { ...query, today, views, sums, upcoming };
+  const lastFailure = useLastFailure(query, address);
+
+  return { ...query, lastFailure, today, views, sums, upcoming };
 }

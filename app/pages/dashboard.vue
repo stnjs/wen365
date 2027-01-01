@@ -17,7 +17,7 @@
           </template>
           <template #right>
             <div class="flex items-center gap-2">
-              <span v-if="lastUpdated" class="text-xs text-dimmed">
+              <span v-if="lastUpdated && !signInMessage" class="text-xs text-dimmed">
                 Last updated: {{ lastUpdated }}
               </span>
               <UTooltip text="Refresh Portfolio">
@@ -37,24 +37,16 @@
         <div>
           <!-- Empty State - No Wallet Connected and not in demo mode -->
           <ConnectWalletPrompt v-if="!address && !isDemoMode" />
+          <!-- Refused read: the way back is Connect wallet at the top right -->
+          <UCard v-else-if="signInMessage" class="bg-app-card border-muted">
+            <UEmpty variant="naked" size="sm" v-bind="signInMessage" />
+          </UCard>
           <!-- Portfolio Content -->
           <div v-else class="space-y-6">
             <!-- Top Section: Net Worth & Graph -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <UCard
-                v-if="portfolioFailed"
-                class="bg-app-card border-muted"
-                :ui="{ body: 'h-full flex' }"
-              >
-                <UEmpty
-                  variant="naked"
-                  size="sm"
-                  class="flex-1"
-                  icon="i-lucide-triangle-alert"
-                  title="Couldn’t load your portfolio"
-                  description="Your balances couldn’t be read, so no values are shown."
-                  :actions="[tryAgain]"
-                />
+              <UCard v-if="failure" class="bg-app-card border-muted" :ui="{ body: 'h-full flex' }">
+                <UEmpty variant="naked" size="sm" class="flex-1" v-bind="failure" />
               </UCard>
               <NetWorthCard
                 v-else
@@ -85,7 +77,7 @@
             </div>
 
             <!-- Assets Table -->
-            <AssetsTable v-if="!portfolioFailed" :tokens="tokens" :is-loading="isLoading" />
+            <AssetsTable v-if="!failure" :tokens="tokens" :is-loading="isLoading" />
           </div>
         </div>
       </template>
@@ -94,8 +86,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, watch } from "vue";
-import type { ButtonProps } from "@nuxt/ui";
+import { computed, onMounted } from "vue";
+import type { ButtonProps, EmptyProps } from "@nuxt/ui";
 import { usePortfolio } from "~/composables/queries/usePortfolio";
 import { useAppKitAccount } from "@reown/appkit/vue";
 import AssetsTable from "~/components/portfolio/AssetsTable/AssetsTable.vue";
@@ -105,26 +97,26 @@ import NetWorthCard from "~/components/portfolio/NetWorthCard.vue";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
 import ConnectWalletPrompt from "~/components/dashboard/ConnectWalletPrompt.vue";
 import DemoNotice from "~/components/dashboard/DemoNotice.vue";
+import { useLastFailure } from "~/composables/queries/refusedReads";
+import { signInPrompt } from "~/utils/signInPrompt";
 
 const accountData = useAppKitAccount();
 const address = computed<string | undefined>(() => accountData.value?.address);
 
 const { isDemoMode } = useDemoMode();
-const { user } = useUserSession();
 const showDemo = computed<boolean>(() => isDemoMode.value && !address.value);
 
 const {
   data: portfolio,
+  error,
+  isSuccess,
   isLoading,
   isFetching,
   refetch: refetchPortfolio,
   dataUpdatedAt,
-  errorUpdatedAt,
 } = usePortfolio(address, { demo: showDemo });
 
-// Unlike isError, errorUpdatedAt survives the refetch Try again starts, so the
-// message stays up until that read ends.
-const portfolioFailed = computed<boolean>(() => !portfolio.value && errorUpdatedAt.value > 0);
+const lastFailure = useLastFailure({ error, isSuccess, isFetching }, address);
 
 const lastUpdated = computed<string>(() => {
   if (!dataUpdatedAt.value) return "";
@@ -145,10 +137,19 @@ const tryAgain = computed<ButtonProps>(() => ({
   onClick: () => void refetchPortfolio(),
 }));
 
-// A sign-in slower than the load's retries leaves every read refused, and
-// nothing else reads the Portfolio again once the Session arrives.
-watch(user, signedIn => {
-  if (signedIn && portfolioFailed.value) void refetchPortfolio();
+const signInMessage = computed<EmptyProps | null>(() =>
+  signInPrompt(lastFailure.value, "portfolio"),
+);
+
+// Try again keeps its message up while it reads.
+const failure = computed<EmptyProps | null>(() => {
+  if (portfolio.value || !lastFailure.value) return null;
+  return {
+    icon: "i-lucide-triangle-alert",
+    title: "Couldn’t load your portfolio",
+    description: "Your balances couldn’t be read, so no values are shown.",
+    actions: [tryAgain.value],
+  };
 });
 
 onMounted(async () => {

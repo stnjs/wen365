@@ -36,7 +36,6 @@
           <ConnectWalletButton
             v-if="!isConnected"
             class="transition-all sm:w-auto"
-            label="Connect Wallet"
             trailing-icon="i-lucide-arrow-right"
             size="lg"
           />
@@ -518,7 +517,7 @@ const authSteps = [
   { title: "SIWE message signed", detail: "User signs an EIP-4361 message via Reown AppKit" },
   {
     title: "Signature verified",
-    detail: "Server validates signature with viem against a public RPC",
+    detail: "Server verifies it with viem, asking a public RPC for smart contract wallets",
   },
   { title: "Session created", detail: "Encrypted session stored with Wallet Address and chain ID" },
 ];

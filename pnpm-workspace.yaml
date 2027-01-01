@@ -19,7 +19,7 @@ overrides:
   # Remove when all of them ask for ws 8.23 or later.
   "ws@>=8.0.0 <8.23.0": "^8.23.1"
   # @nuxt/ui 4.11.3 resolves @nuxt/schema 4.5.2. Remove when @nuxt/ui reaches 4.13.
-  "@nuxt/schema@<4.6.4": "4.6.4"
+  "@nuxt/schema@<4.7.1": "4.7.1"
   # The build tracer uses node-pre-gyp only to locate binaries, so tar 8 loads and never extracts.
   # Remove when @mapbox/node-pre-gyp moves to tar 8 itself.
   "@mapbox/node-pre-gyp>tar": "^8.0.2"
@@ -30,3 +30,14 @@ overrides:
   "js-beautify>glob": "^14.0.9"
   # fontless and the ESLint config inspector ask for esbuild 0.27. Remove when both move to 0.28.
   "esbuild@>=0.27.3 <0.28.1": "^0.28.2"
+  # WalletConnect 2.21 lists query-string 7 but never imports it, and query-string 7 breaks with
+  # a patched decode-uri-component, so "-" leaves it out. Remove with the wagmi 3 migration.
+  "@walletconnect/utils@2.21>query-string": "-"
+  # @walletconnect/core and universal-provider pin es-toolkit 1.33 and 1.44.
+  # Remove when both ask for es-toolkit 1.53.1 or later.
+  "es-toolkit@<1.53.1": "^1.53.1"
+  # @metamask/sdk, no longer maintained, asks for uuid 8 and @metamask/utils 8 to 11 for uuid 9.
+  # Remove when neither is installed any more; @metamask/utils 12 does without uuid.
+  "uuid@<11.1.1": "^11.1.1"
+  # @reown/appkit-wallet pins zod 3.22.4, in 2.0.0 too. Remove when it asks for zod 4.6.6 or later.
+  "@reown/appkit-wallet>zod": "^4.6.6"

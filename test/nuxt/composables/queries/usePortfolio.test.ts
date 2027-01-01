@@ -28,7 +28,7 @@ function answer(status: number, body: unknown): Response {
 type Address = Parameters<typeof usePortfolio>[0];
 type DemoOpt = NonNullable<Parameters<typeof usePortfolio>[1]>["demo"];
 
-async function setupPortfolio(opts: { address: Address; demo?: DemoOpt; client?: QueryClient }) {
+async function setupPortfolio(opts: { address: Address; demo?: DemoOpt }) {
   let api!: ReturnType<typeof usePortfolio>;
 
   const Harness = defineComponent({
@@ -38,10 +38,8 @@ async function setupPortfolio(opts: { address: Address; demo?: DemoOpt; client?:
     },
   });
 
-  // Fresh, retry-disabled client per test so error cases don't trigger
-  // exponential backoff and so cached results don't leak between tests.
-  const queryClient =
-    opts.client ?? new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  // The app's own client keeps TanStack's defaults; the query sets its retry rule itself.
+  const queryClient = new QueryClient();
 
   await mountSuspended(Harness, {
     global: { plugins: [[VueQueryPlugin, { queryClient }]] },
@@ -53,6 +51,7 @@ async function setupPortfolio(opts: { address: Address; demo?: DemoOpt; client?:
 describe("usePortfolio", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   });
 
   afterEach(() => {
@@ -108,7 +107,7 @@ describe("usePortfolio", () => {
     );
 
     const { api } = await setupPortfolio({ address: ref(ADDRESS) });
-    await flushPromises();
+    await vi.advanceTimersByTimeAsync(60_000);
 
     expect(api().isError.value).toBe(true);
     expect(api().error.value).toMatchObject({ statusCode: 502 });
@@ -117,16 +116,29 @@ describe("usePortfolio", () => {
   // Intent: a bug fix. ofetch retried each failed GET once by itself, under
   // TanStack's own retries, so one failed load read the endpoint eight times.
   it("reads the Portfolio once per try when every read fails", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     network.mockImplementation(async () =>
       answer(502, { statusCode: 502, message: "Upstream service failed" }),
     );
 
-    const { api } = await setupPortfolio({ address: ref(ADDRESS), client: new QueryClient() });
+    const { api } = await setupPortfolio({ address: ref(ADDRESS) });
     await vi.advanceTimersByTimeAsync(60_000);
 
-    // The first try and TanStack's default three retries.
+    // The first try and three retries, TanStack's default.
     expect(network).toHaveBeenCalledTimes(4);
+    expect(api().isError.value).toBe(true);
+  });
+
+  // Intent: the Portfolio query stops retrying refused reads, which fail the
+  // same way until the person signs in again.
+  it.each([401, 403])("reads the Portfolio once for a %i answer", async status => {
+    network.mockImplementation(async () =>
+      answer(status, { statusCode: status, message: "Refused" }),
+    );
+
+    const { api } = await setupPortfolio({ address: ref(ADDRESS) });
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(network).toHaveBeenCalledTimes(1);
     expect(api().isError.value).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h } from "vue";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import DashboardPage from "~/pages/dashboard.vue";
 
@@ -9,17 +9,41 @@ import DashboardPage from "~/pages/dashboard.vue";
 // says the Portfolio could not be loaded and offers to try again, instead of
 // showing a $0 net worth and an empty Assets table.
 //
-// TanStack Query's default retries, 1, 2 and 4 seconds apart, end a failing
+// Intent: when the server refuses the read with 401 or 403, one message that the
+// Session has expired or belongs to another wallet replaces all the cards, and
+// the page has one Connect wallet button, at the top right.
+//
+// The Portfolio query's three retries, 1, 2 and 4 seconds apart, end a failing
 // load at 7 seconds.
-const { network, client } = await vi.hoisted(async () => {
+const { network, client, server, mockSignIn, account } = await vi.hoisted(async () => {
   const { createFetch } = await import("ofetch");
+  const { ref } = await import("vue");
   const network = vi.fn<typeof fetch>();
-  return { network, client: createFetch({ fetch: network }) };
+  // What the server answers a refused read's question which Session the browser's
+  // cookie holds.
+  const server: { session: object | null } = { session: null };
+  return {
+    network,
+    client: createFetch({
+      fetch: async (input, init) =>
+        String(input) === "/api/_auth/session"
+          ? Response.json(server.session ?? {})
+          : network(input, init),
+    }),
+    server,
+    mockSignIn: vi.fn(),
+    account: ref({ address: "", isConnected: true }),
+  };
 });
 mockNuxtImport("$fetch", () => client);
+vi.mock("@reown/appkit-siwe", async original => ({
+  ...(await original<typeof import("@reown/appkit-siwe")>()),
+  createSIWEConfig: () => ({ signIn: mockSignIn }),
+}));
 vi.mock("@reown/appkit/vue", async original => ({
   ...(await original<typeof import("@reown/appkit/vue")>()),
-  useAppKitAccount: () => ref({ address: "0x0000000000000000000000000000000000000001" }),
+  useAppKitAccount: () => account,
+  useAppKit: () => ({ open: vi.fn() }),
 }));
 // The charts draw SVG from measured sizes the test DOM does not have.
 vi.mock("@unovis/vue", () => {
@@ -41,7 +65,9 @@ vi.mock("@unovis/vue", () => {
   };
 });
 
-const PORTFOLIO_URL = "/api/portfolio/0x0000000000000000000000000000000000000001";
+const ADDRESS = "0x0000000000000000000000000000000000000001";
+const OTHER_ADDRESS = "0x0000000000000000000000000000000000000002";
+const PORTFOLIO_URL = `/api/portfolio/${ADDRESS}`;
 
 const PORTFOLIO: PortfolioDto = {
   totalValue: 9432.5,
@@ -67,6 +93,7 @@ function answer(status: number, body: unknown): Response {
   });
 }
 
+const refused = (status: number) => answer(status, { statusCode: status, message: "Refused" });
 const upstreamFailed = () => answer(502, { statusCode: 502, message: "Upstream service failed" });
 
 // Every other read fails too, as in an outage.
@@ -82,25 +109,28 @@ const portfolioReads = () =>
 const stubs = {
   NuxtLayout: { template: "<div><slot /></div>" },
   UDashboardPanel: { template: '<div><slot name="header" /><slot name="body" /></div>' },
-  UDashboardNavbar: { template: "<header />" },
+  UDashboardNavbar: { template: '<header><slot name="right" /></header>' },
   UDashboardToolbar: { template: '<div><slot name="left" /><slot name="right" /></div>' },
   UTooltip: { template: "<div><slot /></div>" },
   HoldingPeriodCard: { template: "<section />" },
 };
 
-async function mountDashboard() {
-  const queryClient = new QueryClient();
+const mounted: { unmount: () => void }[] = [];
+
+async function mountDashboard(queryClient = new QueryClient()) {
   const wrapper = await mountSuspended(DashboardPage, {
     global: { stubs, plugins: [[VueQueryPlugin, { queryClient }]] },
   });
+  mounted.push(wrapper);
   await flushPromises();
   return wrapper;
 }
 
 type Dashboard = Awaited<ReturnType<typeof mountDashboard>>;
 
-const tryAgain = (wrapper: Dashboard) =>
-  wrapper.findAll("button").find(b => b.text() === "Try again");
+const button = (wrapper: Dashboard, label: string) =>
+  wrapper.findAll("button").find(b => b.text() === label);
+const tryAgain = (wrapper: Dashboard) => button(wrapper, "Try again");
 
 async function pressTryAgain(wrapper: Dashboard) {
   const button = tryAgain(wrapper);
@@ -108,15 +138,30 @@ async function pressTryAgain(wrapper: Dashboard) {
   await button.trigger("click");
 }
 
+const sessionFor = (address: string) => ({ id: "session-1", user: { address, chainId: 1 } });
+
+function signIn() {
+  server.session = sessionFor(ADDRESS);
+  useUserSession().session.value = sessionFor(ADDRESS);
+}
+
+const connectWallet = (wrapper: Dashboard) =>
+  wrapper.findAll("button").filter(b => b.text() === "Connect wallet");
+
 const NOT_LOADED = "Couldn’t load your portfolio";
 
 describe("dashboard", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    account.value = { address: ADDRESS, isConnected: true };
+    vi.useFakeTimers({
+      toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
   });
 
   afterEach(() => {
+    mounted.splice(0).forEach(wrapper => wrapper.unmount());
+    server.session = null;
     useUserSession().session.value = null;
     vi.useRealTimers();
   });
@@ -156,6 +201,7 @@ describe("dashboard", () => {
   });
 
   it("keeps the message up while Try again reads", async () => {
+    signIn();
     portfolioAnswers(upstreamFailed);
     const wrapper = await mountDashboard();
     await vi.advanceTimersByTimeAsync(7000);
@@ -197,18 +243,174 @@ describe("dashboard", () => {
     expect(wrapper.text()).toContain("$9,432");
   });
 
+  // The client still holds the Session it signed in with: nothing tells it that
+  // the cookie expired, or that another tab signed in with another wallet.
+  describe.each([
+    { status: 401, held: null, title: "Your session has expired" },
+    {
+      status: 403,
+      held: sessionFor(OTHER_ADDRESS),
+      title: "Your session is for another wallet",
+    },
+  ])("after a $status answer", ({ status, held, title }) => {
+    beforeEach(() => {
+      signIn();
+      server.session = held;
+      portfolioAnswers(() => refused(status));
+    });
+
+    it("shows one message in place of all the cards", async () => {
+      const wrapper = await mountDashboard();
+
+      expect(wrapper.text()).toContain(title);
+      expect(wrapper.text()).not.toContain("Total Net Worth");
+      expect(wrapper.text()).not.toContain("Asset Allocation");
+      expect(wrapper.find("section").exists()).toBe(false);
+    });
+
+    it("offers Connect wallet once, at the top right, and no Try again", async () => {
+      const wrapper = await mountDashboard();
+
+      expect(connectWallet(wrapper)).toHaveLength(1);
+      expect(wrapper.get("header").text()).toBe("Connect wallet");
+      expect(tryAgain(wrapper)).toBeUndefined();
+    });
+
+    it("shows the Portfolio and the account menu once the wallet has signed", async () => {
+      mockSignIn.mockImplementation(async () => signIn());
+      const wrapper = await mountDashboard();
+      portfolioAnswers(() => answer(200, PORTFOLIO));
+
+      await connectWallet(wrapper)[0]?.trigger("click");
+      await flushPromises();
+
+      expect(wrapper.text()).toContain("$9,432");
+      expect(wrapper.text()).not.toContain(title);
+      expect(connectWallet(wrapper)).toHaveLength(0);
+      expect(wrapper.find("header appkit-account-button").exists()).toBe(true);
+    });
+  });
+
+  it("keeps the message up while a return to the tab reads again without a Session", async () => {
+    portfolioAnswers(() => refused(401));
+    const wrapper = await mountDashboard();
+    const reads = portfolioReads();
+    network.mockReturnValue(new Promise(() => {}));
+
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(portfolioReads()).toBe(reads + 1);
+    expect(wrapper.text()).toContain("Your session has expired");
+  });
+
+  it("shows the account menu again once another tab has signed the wallet in", async () => {
+    portfolioAnswers(() => refused(401));
+    const wrapper = await mountDashboard();
+    expect(connectWallet(wrapper)).toHaveLength(1);
+    server.session = sessionFor(ADDRESS);
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("$9,432");
+    expect(connectWallet(wrapper)).toHaveLength(0);
+  });
+
+  // Intent: a bug fix. A failed look at the Session reads as signed out, and the
+  // button then stayed up over every later answer.
+  it("shows the account menu again at the next answered read when the Session could not be looked up", async () => {
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+    const wrapper = await mountDashboard();
+    expect(connectWallet(wrapper)).toHaveLength(1);
+    server.session = sessionFor(ADDRESS);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(connectWallet(wrapper)).toHaveLength(0);
+  });
+
+  it("replaces a loaded Portfolio too, and brings it back once the wallet has signed", async () => {
+    signIn();
+    mockSignIn.mockImplementation(async () => signIn());
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+    const wrapper = await mountDashboard();
+    expect(wrapper.text()).toContain("$9,432");
+    server.session = null;
+    portfolioAnswers(() => refused(401));
+
+    window.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Your session has expired");
+    expect(wrapper.text()).not.toContain("$9,432");
+    expect(wrapper.text()).not.toContain("Last updated");
+    portfolioAnswers(() => answer(200, PORTFOLIO));
+    await connectWallet(wrapper)[0]?.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("$9,432");
+    expect(wrapper.text()).not.toContain("Your session has expired");
+  });
+
   it("reads the Portfolio again once a slow sign-in brings a Session", async () => {
-    portfolioAnswers(() => answer(401, { statusCode: 401, message: "Unauthorized" }));
+    portfolioAnswers(() => refused(401));
     const wrapper = await mountDashboard();
     await vi.advanceTimersByTimeAsync(7000);
     portfolioAnswers(() => answer(200, PORTFOLIO));
 
-    useUserSession().session.value = {
-      id: "session-1",
-      user: { address: "0x0000000000000000000000000000000000000001", chainId: 1 },
-    };
+    signIn();
     await flushPromises();
 
     expect(wrapper.text()).toContain("$9,432");
+  });
+
+  it("shows no failure while the read after sign-in is under way", async () => {
+    portfolioAnswers(() => refused(401));
+    const wrapper = await mountDashboard();
+    const reads = portfolioReads();
+    network.mockReturnValue(new Promise(() => {}));
+
+    signIn();
+    await flushPromises();
+
+    expect(portfolioReads()).toBe(reads + 1);
+    expect(wrapper.text()).toContain("Total Net Worth");
+    expect(wrapper.text()).not.toContain("Your session");
+    expect(wrapper.text()).not.toContain(NOT_LOADED);
+  });
+
+  it("shows no failure on a return to the dashboard while it reads again", async () => {
+    const queryClient = new QueryClient();
+    portfolioAnswers(() => refused(401));
+    const firstVisit = await mountDashboard(queryClient);
+    expect(firstVisit.text()).toContain("Your session");
+    firstVisit.unmount();
+    const reads = portfolioReads();
+    network.mockReturnValue(new Promise(() => {}));
+
+    const wrapper = await mountDashboard(queryClient);
+
+    expect(portfolioReads()).toBe(reads + 1);
+    expect(wrapper.text()).toContain("Total Net Worth");
+    expect(wrapper.text()).not.toContain("Your session");
+    expect(wrapper.text()).not.toContain(NOT_LOADED);
+  });
+
+  it("drops the message of one Address when the wallet switches to another", async () => {
+    portfolioAnswers(upstreamFailed);
+    const wrapper = await mountDashboard();
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(wrapper.text()).toContain(NOT_LOADED);
+    network.mockReturnValue(new Promise(() => {}));
+
+    account.value = { address: OTHER_ADDRESS, isConnected: true };
+    await flushPromises();
+
+    expect(network).toHaveBeenCalledWith(`/api/portfolio/${OTHER_ADDRESS}`, expect.anything());
+    expect(wrapper.text()).toContain("Total Net Worth");
+    expect(wrapper.text()).not.toContain(NOT_LOADED);
   });
 });

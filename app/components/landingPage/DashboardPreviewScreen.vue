@@ -19,7 +19,7 @@
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
-          <UButton label="Connect Wallet" color="neutral" class="rounded-full" />
+          <UButton label="Connect wallet" color="neutral" class="rounded-full" />
         </template>
       </UDashboardNavbar>
       <UDashboardToolbar>

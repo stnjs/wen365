@@ -10,12 +10,14 @@
 <script setup lang="ts">
 import type { ButtonProps, EmptyProps } from "@nuxt/ui";
 import { useNow } from "@vueuse/core";
-import { lotsErrorStatus, lotsRetryAfterSeconds } from "~/composables/queries/useLots";
-import { siweConfig } from "~/config/siwe";
+import { errorStatus, isRefused } from "~/composables/queries/refusedReads";
+import { lotsRetryAfterSeconds } from "~/composables/queries/useLots";
+import { signInPrompt } from "~/utils/signInPrompt";
 
 interface LotsStateProps {
   data: LotsDto | undefined;
-  error: unknown;
+  /** From useLastFailure, so a refusal stays while a new read is refused again. */
+  lastFailure: unknown;
   /** A read is under way, the first or one after a failure. */
   fetching: boolean;
   /** When the last read failed, in epoch milliseconds. */
@@ -24,14 +26,7 @@ interface LotsStateProps {
   card?: boolean;
 }
 
-type LotsStateKind =
-  | "loading"
-  | "ready"
-  | "empty"
-  | "failed"
-  | "rateLimited"
-  | "sessionExpired"
-  | "otherWallet";
+type LotsStateKind = "loading" | "ready" | "empty" | "failed" | "rateLimited" | "refused";
 
 const props = defineProps<LotsStateProps>();
 const emit = defineEmits<{ retry: [] }>();
@@ -39,22 +34,14 @@ const emit = defineEmits<{ retry: [] }>();
 const now = useNow({ interval: 1000 });
 
 const kind = computed<LotsStateKind>(() => {
+  if (isRefused(props.lastFailure)) return "refused";
   if (props.data) return props.data.tokens.length ? "ready" : "empty";
-  if (props.fetching || !props.error) return "loading";
-  switch (lotsErrorStatus(props.error)) {
-    case 429:
-      return "rateLimited";
-    case 401:
-      return "sessionExpired";
-    case 403:
-      return "otherWallet";
-    default:
-      return "failed";
-  }
+  if (props.fetching || !props.lastFailure) return "loading";
+  return errorStatus(props.lastFailure) === 429 ? "rateLimited" : "failed";
 });
 
 const secondsToWait = computed<number>(() => {
-  const deadline = props.failedAt + lotsRetryAfterSeconds(props.error) * 1000;
+  const deadline = props.failedAt + lotsRetryAfterSeconds(props.lastFailure) * 1000;
   return Math.max(0, Math.ceil((deadline - now.value.getTime()) / 1000));
 });
 
@@ -77,27 +64,15 @@ const emptyState = computed<EmptyProps>(() => {
         actions: seconds ? [] : [tryAgain],
       };
     }
-    case "sessionExpired":
-      return {
-        icon: "i-lucide-wallet",
-        title: "Your session has expired",
-        description: "Sign in with your wallet again to see your lots.",
-        actions: [connectWallet],
-      };
-    case "otherWallet":
-      return {
-        icon: "i-lucide-wallet",
-        title: "Your session is for another wallet",
-        description: "Sign in with the connected wallet to see its lots.",
-        actions: [connectWallet],
-      };
     default:
-      return {
-        icon: "i-lucide-triangle-alert",
-        title: "Couldn’t load your lots",
-        description: "Your transfer history couldn’t be read, so no dates are shown.",
-        actions: [tryAgain],
-      };
+      return (
+        signInPrompt(props.lastFailure, "lots") ?? {
+          icon: "i-lucide-triangle-alert",
+          title: "Couldn’t load your lots",
+          description: "Your transfer history couldn’t be read, so no dates are shown.",
+          actions: [tryAgain],
+        }
+      );
   }
 });
 
@@ -107,16 +82,5 @@ const tryAgain: ButtonProps = {
   color: "neutral",
   variant: "subtle",
   onClick: () => emit("retry"),
-};
-
-// Asks the connected wallet to sign in again; once the server accepts the
-// signature, the Session refreshes and the Lots query reads again. A refusal in
-// the wallet leaves this state, and its button, as they were.
-const connectWallet: ButtonProps = {
-  label: "Connect wallet",
-  icon: "i-lucide-wallet",
-  color: "neutral",
-  variant: "subtle",
-  onClick: () => void siweConfig.signIn().catch(() => undefined),
 };
 </script>
