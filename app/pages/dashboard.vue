@@ -13,18 +13,7 @@
         </UDashboardNavbar>
         <UDashboardToolbar>
           <template #left>
-            <div
-              v-if="isDemoMode && !address"
-              class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20"
-            >
-              <UIcon name="i-lucide-flask-conical" class="size-3.5 text-amber-400" />
-              <span class="text-xs text-amber-400 font-medium">
-                Viewing demo data.
-                <span class="hidden sm:inline text-amber-400/70"
-                  >Connect your wallet to see your real portfolio.</span
-                >
-              </span>
-            </div>
+            <DemoNotice v-if="showDemo" />
           </template>
           <template #right>
             <div class="flex items-center gap-2">
@@ -80,20 +69,11 @@
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <HoldingPeriodCard class="lg:col-span-2" :address="address" :demo="showDemo" />
 
-              <!-- Asset Allocation Card -->
-              <UCard class="bg-app-card border-muted">
-                <template #header>
-                  <div class="flex items-center gap-2">
-                    <UIcon name="i-lucide-chart-pie" class="size-3.5 text-emerald-400" />
-                    <span class="font-medium">Asset Allocation</span>
-                  </div>
-                </template>
-                <AssetAllocationChart
-                  :data="tokens"
-                  :total-value="portfolio?.totalValue"
-                  :is-loading="isLoading"
-                />
-              </UCard>
+              <AssetAllocationChart
+                :data="tokens"
+                :total-value="portfolio?.totalValue"
+                :is-loading="isLoading"
+              />
             </div>
 
             <!-- Assets Table -->
@@ -116,6 +96,7 @@ import PortfolioChart from "~/components/portfolio/PortfolioChart.vue";
 import NetWorthCard from "~/components/portfolio/NetWorthCard.vue";
 import HoldingPeriodCard from "~/components/holdingPeriod/HoldingPeriodCard.vue";
 import ConnectWalletPrompt from "~/components/dashboard/ConnectWalletPrompt.vue";
+import DemoNotice from "~/components/dashboard/DemoNotice.vue";
 import { useLastFailure } from "~/composables/queries/refusedReads";
 import { signInPrompt } from "~/utils/signInPrompt";
 

@@ -222,6 +222,11 @@ export function formatDaysLeft(days: number): string {
   return days === 1 ? "1 day left" : `${days} days left`;
 }
 
+export function countdownLabel(countdown: LotCountdown | null): string {
+  if (!countdown) return "Date unknown";
+  return countdown.isLongTerm ? "Long-term" : formatDaysLeft(countdown.daysLeft);
+}
+
 /** The Token's logo, or its symbol in a circle when the metadata has no logo. */
 export function tokenAvatar(token: TokenLotsDto): AvatarProps {
   return {

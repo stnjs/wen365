@@ -154,8 +154,8 @@ import LotLinkIcon from "~/components/holdingPeriod/LotLinkIcon.vue";
 import LotProgress from "~/components/holdingPeriod/LotProgress.vue";
 import {
   STATUS,
+  countdownLabel,
   formatCalendarDate,
-  formatDaysLeft,
   lotStatus,
   networkName,
   servedPercent,
@@ -164,7 +164,6 @@ import {
   tokenSymbol,
   type TokenView,
 } from "~/components/holdingPeriod/holdingPeriodView";
-import type { LotCountdown } from "#shared/utils/holdingPeriod";
 import { formatBalance, formatCurrency } from "~/utils/numberFormatters";
 
 interface TokenLotsTableProps {
@@ -183,11 +182,6 @@ interface RowStatus {
   label: string;
   color: "success" | "warning" | "neutral";
   text: string;
-}
-
-function countdownLabel(countdown: LotCountdown | null): string {
-  if (!countdown) return "Date unknown";
-  return countdown.isLongTerm ? "Long-term" : formatDaysLeft(countdown.daysLeft);
 }
 
 function rowStatus(view: TokenView): RowStatus {

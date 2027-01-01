@@ -13,11 +13,11 @@
     </template>
     <template #default="{ collapsed }">
       <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
-      <UNavigationMenu :collapsed="collapsed" :items="items[0]" orientation="vertical" />
+      <UNavigationMenu :collapsed="collapsed" :items="SIDEBAR_PAGES" orientation="vertical" />
 
       <UNavigationMenu
         :collapsed="collapsed"
-        :items="items[1]"
+        :items="SIDEBAR_LINKS"
         orientation="vertical"
         class="mt-auto"
       />
@@ -25,34 +25,5 @@
   </UDashboardSidebar>
 </template>
 <script setup lang="ts">
-import type { NavigationMenuItem } from "@nuxt/ui";
-
-const items = [
-  [
-    {
-      label: "Dashboard",
-      icon: "i-lucide-house",
-      to: "/dashboard",
-    },
-    {
-      label: "Holding period",
-      icon: "i-lucide-hourglass",
-      to: "/holding-period",
-    },
-  ],
-  [
-    {
-      label: "Feedback",
-      icon: "i-lucide-message-circle",
-      to: "https://github.com/stnjs/wen365/issues",
-      target: "_blank",
-    },
-    {
-      label: "Help & Support",
-      icon: "i-lucide-info",
-      to: "https://github.com/stnjs/wen365#readme",
-      target: "_blank",
-    },
-  ],
-] satisfies NavigationMenuItem[][];
+import { SIDEBAR_LINKS, SIDEBAR_PAGES } from "~/components/dashboard/sidebarItems";
 </script>

@@ -1,7 +1,7 @@
 <h1 align="center">Wen365</h1>
 
 <p align="center">
-  A full-stack crypto-portfolio tracker. Sign in with your wallet, see your tokens across five EVM chains, and watch the value move over time.
+  A full-stack crypto-portfolio tracker. Sign in with your wallet, see your tokens across five EVM chains, watch the value move over time, and count down to the day each lot turns long-term.
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@ This is a personal project — my playground for trying new tools, AI coding wor
 If you're a recruiter or reviewer, the things probably worth your time are:
 
 - **The ADRs in [`docs/adr/`](./docs/adr/)** — short, dated records of the architectural decisions that shape the codebase (CSR-only, TanStack Query for remote state, DTO contracts at the boundary, domain error taxonomy, repository pattern, the shared Network registry, the holding-period tracker, and Data providers behind ports).
-- **[`CONTEXT.md`](./CONTEXT.md)** — the project's domain vocabulary. Code, commits, and conversations all use the same six nouns.
+- **[`CONTEXT.md`](./CONTEXT.md)** — the project's domain vocabulary. Code, commits, and conversations all use the same terms.
 - **[`AGENTS.md`](./AGENTS.md)** — the entry point for AI coding agents (Claude Code, Codex, Cursor, Copilot), with per-area guides in [`server/`](./server/AGENTS.md), [`app/`](./app/AGENTS.md), and [`test/`](./test/AGENTS.md). Doubles as a fast onboarding doc for a human.
 
 ## Tech stack
@@ -47,12 +47,12 @@ If you're a recruiter or reviewer, the things probably worth your time are:
 | UI              | Nuxt UI 4 + Tailwind CSS 4  | Design-token-driven components with first-class dark mode      |
 | Auth            | SIWE + nuxt-auth-utils      | Decentralised wallet auth with encrypted server sessions       |
 | Wallet          | Reown AppKit + Wagmi + Viem | Multi-wallet support (MetaMask, WalletConnect, Coinbase, …)    |
-| Blockchain data | Alchemy API                 | Token balances, metadata, and prices across EVM chains         |
-| Database        | Supabase (PostgreSQL)       | Wallet registry and daily portfolio snapshots                  |
+| Blockchain data | Alchemy API                 | Token balances, prices and transfer history across EVM chains  |
+| Database        | Supabase (PostgreSQL)       | Wallet registry, daily portfolio snapshots and spent nonces    |
 | Validation      | Zod                         | Runtime schema validation at every API boundary                |
 | Data fetching   | TanStack Vue Query          | Declarative async state management, caching, and request dedup |
 | Visualisation   | Unovis                      | Portfolio value-over-time and allocation charts                |
-| Testing         | Vitest + @nuxt/test-utils   | Unit and Nuxt-env test suites, run in parallel projects        |
+| Testing         | Vitest + @nuxt/test-utils   | Unit, Nuxt-env and production-build test suites                |
 | Deployment      | Vercel                      | Production hosting + Cron triggers                             |
 
 ## Architecture
@@ -64,7 +64,7 @@ app/                          Client (Nuxt 4 / Vue 3)
 ├── composables/queries/      TanStack Query hooks (see ADR-0002)
 ├── config/                   Reown / Wagmi / SIWE configuration
 ├── layouts/                  Landing and dashboard shells
-├── middleware/               Route-level auth guard
+├── plugins/                  TanStack Query, Wagmi and the Buffer polyfill
 └── utils/                    Demo fixtures, formatters
 
 server/                       Server (Nitro)
@@ -82,7 +82,8 @@ server/                       Server (Nitro)
 
 shared/                       Shared between client and server
 ├── config/networks.ts        Single source of truth for the 5 EVM chains (see ADR-0006)
-└── types/                    DTOs auto-imported by Nuxt 4
+├── types/                    DTOs auto-imported by Nuxt 4
+└── utils/holdingPeriod.ts    The Long-term date rule (see ADR-0007)
 
 docs/adr/                     Architecture Decision Records
 test/
@@ -139,6 +140,8 @@ Fill in the required environment variables in `.env`:
 | `CRON_SECRET`           | CRON endpoint protection (16+ chars) | `openssl rand -hex 32`                     |
 | `NUXT_DATA_PROVIDER`    | Data provider, optional (`alchemy`)  | Defaults to `alchemy`; see ADR-0008        |
 
+Create the Supabase tables and the function that sign-in needs with [`docs/SUPABASE_SETUP.md`](./docs/SUPABASE_SETUP.md). The demo mode works without them.
+
 ```bash
 pnpm dev
 ```
@@ -150,8 +153,8 @@ Open [http://localhost:3000](http://localhost:3000).
 ```bash
 pnpm dev          # Dev server on :3000
 pnpm build        # Production build
-pnpm test         # All tests (unit + nuxt env)
-pnpm test:unit    # Unit tests only
+pnpm test         # All tests (unit, Nuxt env and the production-build check)
+pnpm test:unit    # Unit tests and the production-build check
 pnpm test:nuxt    # Nuxt-env tests only
 pnpm lint         # ESLint
 pnpm type-check   # vue-tsc strict check
@@ -168,7 +171,7 @@ There are two Vitest projects, split by what they need:
 
 `test/e2e/` runs with the unit project: it builds the app for production and reads it in Google Chrome, for bugs only a production bundle shows, such as a polyfill the bundler drops.
 
-CI runs `pnpm lint && pnpm type-check && pnpm test run` on every PR and push to `main`. See [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
+CI runs `pnpm format:check && pnpm lint && pnpm type-check && pnpm test run` on every PR and push to `main`. See [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
 
 ## Deployment
 

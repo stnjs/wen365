@@ -1,57 +1,67 @@
 <template>
-  <div
-    class="h-58 w-full relative donut-chart-container"
-    :class="{ 'has-selection': selectedItem }"
-  >
-    <VisSingleContainer :data="chartData" class="h-full" :events="containerEvents">
-      <VisDonut
-        :value="value"
-        :color="color"
-        :arc-width="20"
-        :padding="{ top: 10, bottom: 10, left: 10, right: 10 }"
-        :pad-angle="0.03"
-        :corner-radius="6"
-        :events="events"
-      />
-      <VisTooltip :triggers="triggers" />
-    </VisSingleContainer>
-
-    <!-- Central text for the donut -->
+  <UCard class="bg-app-card border-muted">
+    <template #header>
+      <div class="flex items-center gap-2">
+        <UIcon name="i-lucide-chart-pie" class="size-3.5 text-emerald-400" />
+        <span class="font-medium">Asset Allocation</span>
+      </div>
+    </template>
     <div
-      class="pointer-events-none absolute inset-0 flex items-center justify-center flex-col gap-1"
+      class="h-58 w-full relative donut-chart-container"
+      :class="{ 'has-selection': selectedItem }"
     >
-      <UIcon v-if="props.isLoading" name="i-lucide-loader-circle" class="size-10 animate-spin" />
-      <template v-else-if="selectedItem">
-        <template v-if="selectedItem.type === 'token'">
-          <span class="text-xs text-dimmed font-light">{{
-            `${selectedItem.data.tokenMetadata.symbol} (${networkToNameMap[selectedItem.data.network]})`
-          }}</span>
-          <span class="text-default text-xl font-medium">{{
-            formatCurrency(selectedItem.data.tokenValue)
-          }}</span>
-          <UBadge color="success" variant="subtle" size="md">{{
-            formatPercent(selectedItem.data.percentage)
-          }}</UBadge>
+      <VisSingleContainer :data="chartData" class="h-full" :events="containerEvents">
+        <VisDonut
+          :value="value"
+          :color="color"
+          :arc-width="20"
+          :padding="{ top: 10, bottom: 10, left: 10, right: 10 }"
+          :pad-angle="0.03"
+          :corner-radius="6"
+          :events="events"
+        />
+        <VisTooltip :triggers="triggers" />
+      </VisSingleContainer>
+
+      <!-- Central text for the donut -->
+      <div
+        class="pointer-events-none absolute inset-0 flex items-center justify-center flex-col gap-1"
+      >
+        <UIcon v-if="props.isLoading" name="i-lucide-loader-circle" class="size-10 animate-spin" />
+        <template v-else-if="selectedItem">
+          <template v-if="selectedItem.type === 'token'">
+            <span class="text-xs text-dimmed font-light">{{
+              `${selectedItem.data.tokenMetadata.symbol} (${networkToNameMap[selectedItem.data.network]})`
+            }}</span>
+            <span class="text-default text-xl font-medium">{{
+              formatCurrency(selectedItem.data.tokenValue)
+            }}</span>
+            <UBadge color="success" variant="subtle" size="md">{{
+              formatPercent(selectedItem.data.percentage)
+            }}</UBadge>
+          </template>
+          <template v-else>
+            <span class="text-xs text-dimmed font-light"
+              >Other ({{ selectedItem.tokens.length }} assets)</span
+            >
+            <span class="text-default text-xl font-medium">{{
+              formatCurrency(selectedItem.totalValue)
+            }}</span>
+            <UBadge color="success" variant="subtle" size="md">{{
+              formatPercent(selectedItem.percentage)
+            }}</UBadge>
+          </template>
         </template>
-        <template v-else>
-          <span class="text-xs text-dimmed font-light"
-            >Other ({{ selectedItem.tokens.length }} assets)</span
-          >
+        <template v-else-if="props.totalValue !== undefined">
+          <span class="text-xs text-dimmed font-light">Total Portfolio Value:</span>
           <span class="text-default text-xl font-medium">{{
-            formatCurrency(selectedItem.totalValue)
+            formatCurrency(props.totalValue)
           }}</span>
-          <UBadge color="success" variant="subtle" size="md">{{
-            formatPercent(selectedItem.percentage)
-          }}</UBadge>
+          <UBadge color="success" variant="subtle" size="md">{{ formatPercent(100) }}</UBadge>
         </template>
-      </template>
-      <template v-else-if="props.totalValue !== undefined">
-        <span class="text-xs text-dimmed font-light">Total Portfolio Value:</span>
-        <span class="text-default text-xl font-medium">{{ formatCurrency(props.totalValue) }}</span>
-        <UBadge color="success" variant="subtle" size="md">{{ formatPercent(100) }}</UBadge>
-      </template>
+      </div>
     </div>
-  </div>
+  </UCard>
 </template>
 
 <script setup lang="ts">

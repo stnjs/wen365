@@ -73,24 +73,9 @@ html:root {
   }
 }
 
-@keyframes draw-line {
-  0% {
-    stroke-dashoffset: 1000;
-  }
-  100% {
-    stroke-dashoffset: 0;
-  }
-}
-
 @utility animate-fade-up {
   animation: fade-up 0.8s ease-out forwards;
   opacity: 0;
-}
-
-@utility animate-draw {
-  stroke-dasharray: 1000;
-  stroke-dashoffset: 1000;
-  animation: draw-line 2.5s ease-out forwards;
 }
 
 ::-webkit-scrollbar {

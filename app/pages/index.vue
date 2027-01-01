@@ -26,7 +26,7 @@
           :style="{ animationDelay: '200ms' }"
         >
           A multi-chain crypto portfolio tracker for EVM wallets — live balances, daily snapshots
-          and a per-lot countdown to the 1-year holding threshold.
+          and a countdown to the day each lot turns long-term.
         </p>
 
         <div
@@ -71,8 +71,8 @@
           What's implemented.
         </h2>
         <p class="text-muted text-lg max-w-2xl">
-          Track token balances across EVM chains, visualize portfolio performance over time, and
-          authenticate securely with your wallet.
+          Track token balances across EVM chains, see when each lot turns long-term, chart portfolio
+          performance over time, and sign in with your wallet.
         </p>
       </div>
 
@@ -223,6 +223,27 @@
               </svg>
             </div>
           </div>
+        </div>
+
+        <!-- Card 5: Holding-Period Tracker -->
+        <div
+          class="md:col-span-3 p-8 rounded-3xl border border-default bg-app-card-light hover:bg-zinc-900/40 transition-colors flex flex-col md:flex-row items-center gap-8 overflow-hidden"
+        >
+          <div class="flex-1">
+            <div
+              class="w-10 h-10 rounded-lg bg-zinc-800 flex items-center justify-center mb-6 text-default border border-default"
+            >
+              <UIcon name="i-lucide-hourglass" class="w-5 h-5" />
+            </div>
+            <h3 class="text-xl font-medium text-default mb-2">Holding-Period Tracker</h3>
+            <p class="text-muted text-sm leading-relaxed max-w-lg">
+              Replays each token's transfer history into first-in, first-out lots and counts down to
+              the day each lot turns long-term: one year and a day after purchase. Dated lots link
+              to their arrival on a block explorer, and units the history can't explain show no
+              date.
+            </p>
+          </div>
+          <LotsPreview class="w-full md:w-1/2" />
         </div>
       </div>
     </section>
@@ -390,7 +411,8 @@
         </h2>
         <p class="text-muted text-lg mb-4">
           This project is open-source. Dive into the codebase to see how SIWE authentication,
-          multi-chain portfolio aggregation, and historical snapshots are implemented.
+          multi-chain portfolio aggregation, holding-period tracking, and historical snapshots are
+          implemented.
         </p>
         <p class="text-dimmed text-sm mb-10">
           Built as a full-stack portfolio project demonstrating blockchain integration, production
@@ -439,6 +461,7 @@ import { useRouter } from "vue-router";
 import { useAppKitAccount } from "@reown/appkit/vue";
 import { NETWORKS } from "#shared/config/networks";
 import DashboardPreview from "~/components/landingPage/DashboardPreview.vue";
+import LotsPreview from "~/components/landingPage/LotsPreview.vue";
 
 const router = useRouter();
 const accountData = useAppKitAccount();
@@ -462,7 +485,7 @@ const roadmapItems = [
     icon: "i-lucide-bell-ring",
     title: "Push notifications",
     description:
-      "Opt-in alerts when a Portfolio crosses a threshold (price, allocation, or holding maturity).",
+      "Opt-in alerts when a Portfolio crosses a threshold (price, allocation, or a Lot turning long-term).",
   },
 ];
 
@@ -485,7 +508,7 @@ const frontendSteps = [
   {
     icon: "i-lucide-share-2",
     title: "Shared composables",
-    detail: "Reusable hooks for demo mode, portfolio queries, and wallet state",
+    detail: "Reusable hooks for demo mode and the Portfolio, history, and Lots queries",
   },
 ];
 
@@ -494,7 +517,7 @@ const authSteps = [
   { title: "SIWE message signed", detail: "User signs an EIP-4361 message via Reown AppKit" },
   {
     title: "Signature verified",
-    detail: "Server validates signature with viem against a public RPC",
+    detail: "Server verifies it with viem, asking a public RPC for smart contract wallets",
   },
   { title: "Session created", detail: "Encrypted session stored with Wallet Address and chain ID" },
 ];
@@ -512,6 +535,10 @@ const pipelineSteps = [
   {
     title: "History & charts",
     detail: "TanStack Query fetches snapshots, Unovis renders the chart",
+  },
+  {
+    title: "Holding periods",
+    detail: "Transfer history replayed into FIFO Lots on each request, nothing stored",
   },
 ];
 
@@ -564,7 +591,7 @@ const techBadges = [
   "Zod validation at all API boundaries",
   "TanStack Query with stale-time caching",
   "Layered service architecture",
-  "Vitest test suites (unit + Nuxt env)",
+  "Vitest test suites (unit, Nuxt env, production build)",
 ];
 
 const handleViewDemo = () => {
