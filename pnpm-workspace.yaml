@@ -26,8 +26,9 @@ overrides:
   # typescript-eslint, editorconfig and readdir-glob still ask for minimatch 10.
   # Remove when they all move to minimatch 11.
   "minimatch@>=10.0.0 <11.0.10": "^11.0.19"
-  # js-beautify 2.0.3 asks for glob 13. Remove when js-beautify moves to glob 14.
-  "js-beautify>glob": "^14.0.9"
+  # @vercel/nft asks for glob 14 and js-beautify 2.0.3 for glob 13; only glob 15 has the fixes.
+  # Remove when @vercel/nft moves to glob 15 and js-beautify is at 2.1 or later.
+  "glob@>=13.0.0 <15.0.14": "^15.0.14"
   # fontless and the ESLint config inspector ask for esbuild 0.27. Remove when both move to 0.28.
   "esbuild@>=0.27.3 <0.28.1": "^0.28.2"
   # WalletConnect 2.21 lists query-string 7 but never imports it, and query-string 7 breaks with
